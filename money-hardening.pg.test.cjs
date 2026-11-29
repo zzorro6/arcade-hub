@@ -71,6 +71,14 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
       ('${loser}', 'loser', 100, 1000, 'approved'),
       ('${admin}', 'zoominz9', 100, 1000, 'approved'),
       ('${house}', 'house', 0, 0, 'approved');
+    INSERT INTO public.race_lobbies(id,distance,entry_fee,currency,status,max_players,current_players,created_at)
+    VALUES
+      ('30000000-0000-4000-8000-000000000001',200,100,'COIN','waiting',2,1,now()-interval '1 hour'),
+      ('30000000-0000-4000-8000-000000000002',200,100,'COIN','waiting',2,1,now());
+    INSERT INTO public.race_participants(lobby_id,player_id,username,lane)
+    VALUES
+      ('30000000-0000-4000-8000-000000000001','${winner}','winner',1),
+      ('30000000-0000-4000-8000-000000000002','${loser}','loser',1);
   `);
   await db.exec(revealSql);
   await db.exec(moneySql);
@@ -93,6 +101,14 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal(Number(result.result.coin_balance), 2000);
     const [again] = await as(winner, 'authenticated', () => query('SELECT public.rpc_grant_signup_bonus() AS result'));
     assert.equal(Number(again.result.coin_balance), 2000);
+  });
+
+  await t.test('duplicate waiting race lobbies are consolidated with refunds', async () => {
+    const [counts] = await query("SELECT count(*) FILTER (WHERE status='waiting')::int AS waiting, count(*) FILTER (WHERE status='cancelled')::int AS cancelled FROM public.race_lobbies WHERE distance=200");
+    const [refund] = await query("SELECT count(*)::int AS count FROM public.account_transactions WHERE kind='race_cleanup_refund'");
+    assert.equal(counts.waiting, 1);
+    assert.equal(counts.cancelled, 1);
+    assert.equal(refund.count, 1);
   });
 
   await t.test('coin match entry, score resolution, and reveal are ledger-backed', async () => {

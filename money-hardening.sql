@@ -605,6 +605,67 @@ BEGIN
 END;
 $block$;
 
+-- Older clients could create duplicate waiting lobbies. Keep the fullest/oldest
+-- lobby per race configuration, refund displaced entries, and close the rest.
+DO $cleanup_duplicate_races$
+DECLARE
+  v_duplicate record;
+  v_lobby public.race_lobbies%ROWTYPE;
+  v_participant public.race_participants%ROWTYPE;
+  v_keep uuid;
+BEGIN
+  FOR v_duplicate IN
+    SELECT distance, entry_fee, currency, max_players
+    FROM public.race_lobbies
+    WHERE status = 'waiting'
+    GROUP BY distance, entry_fee, currency, max_players
+    HAVING count(*) > 1
+  LOOP
+    SELECT l.id INTO v_keep
+    FROM public.race_lobbies l
+    WHERE l.status = 'waiting'
+      AND l.distance IS NOT DISTINCT FROM v_duplicate.distance
+      AND l.entry_fee IS NOT DISTINCT FROM v_duplicate.entry_fee
+      AND l.currency IS NOT DISTINCT FROM v_duplicate.currency
+      AND l.max_players IS NOT DISTINCT FROM v_duplicate.max_players
+    ORDER BY (SELECT count(*) FROM public.race_participants p WHERE p.lobby_id = l.id) DESC,
+             l.created_at ASC NULLS LAST,
+             l.id ASC
+    LIMIT 1;
+
+    FOR v_lobby IN
+      SELECT * FROM public.race_lobbies l
+      WHERE l.status = 'waiting'
+        AND l.id <> v_keep
+        AND l.distance IS NOT DISTINCT FROM v_duplicate.distance
+        AND l.entry_fee IS NOT DISTINCT FROM v_duplicate.entry_fee
+        AND l.currency IS NOT DISTINCT FROM v_duplicate.currency
+        AND l.max_players IS NOT DISTINCT FROM v_duplicate.max_players
+    LOOP
+      FOR v_participant IN
+        SELECT * FROM public.race_participants WHERE lobby_id = v_lobby.id
+      LOOP
+        IF v_lobby.currency IN ('CASH','COIN') AND COALESCE(v_lobby.entry_fee,0) > 0 THEN
+          PERFORM public._account_apply_delta(
+            v_participant.player_id,
+            v_lobby.currency,
+            v_lobby.entry_fee,
+            'race_cleanup_refund',
+            'race',
+            v_lobby.id::text || ':' || v_participant.player_id::text,
+            jsonb_build_object('reason','duplicate_waiting_lobby')
+          );
+        END IF;
+      END LOOP;
+      DELETE FROM public.race_participants WHERE lobby_id = v_lobby.id;
+      UPDATE public.race_lobbies
+      SET status = 'cancelled', current_players = 0, finished_at = COALESCE(finished_at, now())
+      WHERE id = v_lobby.id;
+    END LOOP;
+  END LOOP;
+END;
+$cleanup_duplicate_races$;
+
 CREATE UNIQUE INDEX IF NOT EXISTS race_one_waiting_lobby
   ON public.race_lobbies (distance, entry_fee, currency, max_players)
   WHERE status = 'waiting';
