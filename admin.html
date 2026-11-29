@@ -298,6 +298,7 @@
     <div class="tabs">
       <button class="tab active" onclick="showTab('operator')">💰 Operator Dashboard</button>
       <button class="tab" onclick="showTab('deposits')">💳 Deposit History</button>
+      <button class="tab" onclick="showTab('withdrawals')">🏦 Withdrawal Review</button>
       <button class="tab" onclick="showTab('players')">👥 All Players</button>
       <button class="tab" onclick="showTab('spins')">🎡 Spin Wheel</button>
       <button class="tab" onclick="showTab('bans')">🚫 Active Bans</button>
@@ -554,6 +555,28 @@
           <tbody id="deposits-tbody"></tbody>
         </table>
       </div>
+
+      <!-- Withdrawal Review Tab -->
+      <div id="withdrawals-tab" style="display:none;">
+        <div style="margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div style="color:#9ca3af;font-size:0.9rem;">Requests are debited when submitted and refunded only on rejection.</div>
+          <button class="action-btn btn-view" onclick="loadWithdrawalReview()" style="padding:0.75rem 1.5rem;">Refresh</button>
+        </div>
+        <table class="data-table" id="withdrawals-table">
+          <thead>
+            <tr>
+              <th>Requested</th>
+              <th>Player</th>
+              <th>Amount</th>
+              <th>Destination</th>
+              <th>Status</th>
+              <th>Reviewed</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="withdrawals-tbody"></tbody>
+        </table>
+      </div>
     </div>
   </main>
 
@@ -562,8 +585,6 @@
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indva2FyaXhxdGFjcnFrdXB1ZG9tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM2MDA4NjAsImV4cCI6MjA3OTE3Njg2MH0.rJKRCRYyJnzMv2uAoQ4NqjGRbCSa3nvELedbJIOGyAk";
     const adminSb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Admin access control - same usernames as operator dashboard
-    const ADMIN_USERNAMES = ["zoominz9"];
     let currentUser = null;
 
     // Check admin access on page load
@@ -575,20 +596,18 @@
         return false;
       }
 
-      // Get user profile
-      const { data: profile } = await adminSb
-        .from('profiles')
-        .select('username')
-        .eq('id', session.user.id)
-        .single();
+      const [{ data: profile }, { data: isAdmin, error: adminError }] = await Promise.all([
+        adminSb.from('profiles').select('username').eq('id', session.user.id).single(),
+        adminSb.rpc('is_admin'),
+      ]);
 
-      if (!profile || !ADMIN_USERNAMES.includes(profile.username)) {
+      if (adminError || !isAdmin) {
         showAccessDenied("Access denied. Admin privileges required.");
         return false;
       }
 
-      currentUser = { id: session.user.id, username: profile.username };
-      document.getElementById('admin-status').textContent = `Logged in as: ${profile.username}`;
+      currentUser = { id: session.user.id, username: profile?.username || 'admin' };
+      document.getElementById('admin-status').textContent = `Logged in as: ${profile?.username || 'admin'}`;
       return true;
     }
 
@@ -659,6 +678,7 @@
       document.getElementById('spins-tab').style.display = tab === 'spins' ? 'block' : 'none';
       document.getElementById('operator-tab').style.display = tab === 'operator' ? 'block' : 'none';
       document.getElementById('deposits-tab').style.display = tab === 'deposits' ? 'block' : 'none';
+      document.getElementById('withdrawals-tab').style.display = tab === 'withdrawals' ? 'block' : 'none';
       document.getElementById('filter-bar').style.display = tab === 'cheats' ? 'flex' : 'none';
 
       if (tab === 'cheats') loadCheatLogs();
@@ -668,6 +688,7 @@
       if (tab === 'spins') loadSpinLogs();
       if (tab === 'operator') loadOperatorDashboard();
       if (tab === 'deposits') loadDepositHistory();
+      if (tab === 'withdrawals') loadWithdrawalReview();
     }
 
     // All players data cache for search
@@ -1908,6 +1929,55 @@
           }).join('')}
         </div>
       `;
+    }
+
+    async function loadWithdrawalReview() {
+      const tbody = document.getElementById('withdrawals-tbody');
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Loading withdrawals…</td></tr>';
+      const { data: rows, error } = await adminSb.rpc('rpc_admin_withdrawals');
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${escapeHtml(error.message || 'Unable to load withdrawals')}</td></tr>`;
+        return;
+      }
+      const userIds = [...new Set((rows || []).map(row => row.user_id))];
+      const { data: profiles } = userIds.length
+        ? await adminSb.from('profiles').select('id,username').in('id', userIds)
+        : { data: [] };
+      const usernames = Object.fromEntries((profiles || []).map(profile => [profile.id, profile.username]));
+      tbody.innerHTML = (rows || []).map(row => {
+        const status = String(row.status || 'pending');
+        const reviewed = row.reviewed_at ? `${new Date(row.reviewed_at).toLocaleString()}${row.review_notes ? `<br><small>${escapeHtml(row.review_notes)}</small>` : ''}` : '—';
+        const actions = ['pending_review', 'pending'].includes(status)
+          ? `<button class="action-btn btn-unban" onclick="reviewWithdrawal('${row.id}','approve')">Approve</button><button class="action-btn btn-ban" onclick="reviewWithdrawal('${row.id}','reject')">Reject</button>`
+          : status === 'approved'
+            ? `<button class="action-btn btn-view" onclick="reviewWithdrawal('${row.id}','paid')">Mark paid</button>`
+            : '—';
+        return `<tr>
+          <td>${new Date(row.created_at).toLocaleString()}</td>
+          <td>${escapeHtml(usernames[row.user_id] || row.user_id)}</td>
+          <td>$${Number(row.amount_cash || 0).toFixed(2)}</td>
+          <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(row.lightning_invoice || '')}">${escapeHtml(row.lightning_invoice || '—')}</td>
+          <td><span class="status-badge ${status === 'paid' || status === 'approved' ? 'status-approved' : status === 'rejected' ? 'status-denied' : 'status-pending'}">${escapeHtml(status.replace('_', ' '))}</span></td>
+          <td>${reviewed}</td>
+          <td>${actions}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="7" class="empty-state">No withdrawals found</td></tr>';
+    }
+
+    async function reviewWithdrawal(id, action) {
+      const notes = action === 'paid' ? prompt('Payment/reference notes (optional):') : prompt(`Reason for ${action} (required):`);
+      if (action !== 'paid' && (!notes || notes.trim().length < 3)) return alert('A review reason is required.');
+      const { error } = await adminSb.rpc('rpc_admin_review_withdrawal', {
+        p_withdrawal_id: id,
+        p_action: action,
+        p_notes: notes || null,
+      });
+      if (error) return alert(error.message || 'Withdrawal review failed');
+      await loadWithdrawalReview();
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
     }
 
     // Init - check admin access first

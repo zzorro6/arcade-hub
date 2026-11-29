@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
 const sql = fs.readFileSync(path.join(__dirname, 'reveal-claims.sql'), 'utf8');
+const moneySql = fs.readFileSync(path.join(__dirname, 'money-hardening.sql'), 'utf8');
 const helper = source.slice(source.indexOf('async function requestMatchReveal('), source.indexOf('async function loadLeaderboardForGame('));
 const matchId = '10000000-0000-4000-8000-000000000001';
 const userId = '20000000-0000-4000-8000-000000000002';
@@ -135,6 +136,55 @@ test('results watcher lets the existing resolver sweep ten-minute timeouts', asy
   h.context.startResultsWatch([row], h.container);
   await h.callbacks.shift()();
   assert.equal(h.refreshes(), 1);
+});
+
+test('active browser code uses server functions for all money movement', () => {
+  const activeSource = source
+    .replace(/async function submitMatchScoreLegacy[\s\S]*?\nasync function findOrCreateGermsMatch/, 'async function findOrCreateGermsMatch')
+    .replace(/async function showResultLegacy[\s\S]*?\n  async function cancelRace/, '  async function cancelRace');
+  assert.doesNotMatch(activeSource, /\.from\(["']profiles["']\)[\s\S]{0,160}\.(update|insert|delete)\(\{[^}]*(cash_balance|coin_balance)/);
+  assert.doesNotMatch(activeSource, /\.from\(["']matches["']\)[\s\S]{0,160}\.(update|insert|delete)\(/);
+  assert.doesNotMatch(activeSource, /\.from\(["']race_(lobbies|participants)["']\)[\s\S]{0,160}\.(update|insert|delete)\(/);
+  assert.doesNotMatch(activeSource, /\.from\(["']fees_ledger["']\)[\s\S]{0,160}\.insert\(/);
+  assert.match(activeSource, /rpc_join_cash_match/);
+  assert.match(activeSource, /rpc_join_coin_match/);
+  assert.match(activeSource, /rpc_submit_match_score/);
+  assert.match(activeSource, /rpc_sweep_match/);
+  assert.match(activeSource, /rpc_claim_free_spin/);
+  assert.match(activeSource, /rpc_join_race/);
+  assert.match(activeSource, /rpc_race_ready/);
+  assert.match(activeSource, /rpc_race_begin/);
+  assert.match(activeSource, /rpc_race_click/);
+  assert.match(activeSource, /rpc_race_forfeit/);
+  assert.match(activeSource, /rpc_race_cancel/);
+  assert.match(activeSource, /rpc_reveal_race/);
+  assert.match(activeSource, /rpc_request_withdrawal/);
+  assert.doesNotMatch(activeSource, /SQUARE_APPLICATION_ID|create-square-payment|square\.js/);
+});
+
+test('money hardening migration locks balances, entries, races, reveals, and withdrawals', () => {
+  assert.match(moneySql, /BEGIN;/);
+  assert.match(moneySql, /COMMIT;\s*$/);
+  assert.match(moneySql, /CREATE TABLE IF NOT EXISTS public\.admin_users/);
+  assert.match(moneySql, /CREATE TABLE IF NOT EXISTS public\.account_transactions/);
+  assert.match(moneySql, /CREATE TRIGGER profiles_guard_balances/);
+  assert.match(moneySql, /CREATE TRIGGER matches_guard_money/);
+  for (const fn of [
+    'rpc_join_coin_match', 'rpc_join_cash_match', 'rpc_submit_match_score', 'rpc_sweep_match',
+    'rpc_reveal_match', 'rpc_grant_signup_bonus', 'rpc_claim_free_spin', 'rpc_join_race', 'rpc_race_ready',
+    'rpc_race_begin', 'rpc_race_click', 'rpc_race_forfeit', 'rpc_race_cancel', 'rpc_reveal_race',
+    'rpc_credit_deposit', 'rpc_request_withdrawal', 'rpc_admin_withdrawals',
+    'rpc_admin_review_withdrawal', 'rpc_admin_adjust_balance',
+  ]) {
+    assert.match(moneySql, new RegExp(`FUNCTION public\\.${fn}\\(`));
+  }
+  assert.match(moneySql, /REVOKE INSERT, UPDATE, DELETE ON public\.matches/);
+  assert.match(moneySql, /REVOKE INSERT, UPDATE, DELETE ON public\.race_participants/);
+  assert.match(moneySql, /REVOKE INSERT, UPDATE, DELETE ON public\.spin_wheel_log/);
+  assert.match(moneySql, /REVOKE INSERT, UPDATE, DELETE ON public\.withdrawals/);
+  assert.match(moneySql, /KYC approval is required before withdrawing/);
+  assert.match(moneySql, /Only payment webhooks or admins can credit deposits/);
+  assert.match(moneySql, /GRANT EXECUTE ON FUNCTION public\.rpc_credit_deposit\(uuid,numeric,text,text\) TO service_role/);
 });
 
 test('migration contains server-side authorization and transaction guards', () => {

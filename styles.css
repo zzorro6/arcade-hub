@@ -2113,3 +2113,88 @@ img, canvas, iframe, svg {
     display: none !important;
   }
 }
+
+#wagers-card:not(.mobile-panel-active) { display: none; }
+
+@media (min-width: 641px) {
+  #app { max-width: 1240px; }
+  .topbar { align-items: flex-start; }
+  .topbar--compact {
+    position: sticky; top: 8px; z-index: 30; padding: 0; border: 0; background: transparent;
+    box-shadow: none; height: 72px; margin-left: auto; margin-right: auto; overflow: hidden;
+  }
+  .topbar--compact .logo, .topbar--compact .logo *, .topbar--compact #pwa-install-container,
+  .topbar--compact .auth-actions-row, .topbar--compact #spin-banner, .topbar--compact #header-deposit-btn,
+  .topbar--compact #balance-refresh-btn { width: 0; height: 0; margin: 0; padding: 0; opacity: 0; overflow: hidden; }
+  .topbar--compact .auth-user-meta { display: none !important; }
+  .topbar--compact .balance-label { display: none !important; }
+  .topbar--compact .auth-logged-in { width: auto; min-width: 0; flex: none; padding: 0; border: 0; border-radius: 20px; background: #0b1629f0; box-shadow: 0 8px 24px #0006; }
+  .topbar--compact .auth-logged-in .small-text { display: none !important; }
+  .topbar--compact .balance-amount { padding: 7px 18px; font-size: 15px; }
+  .hub-navigation.mobile-bottom-nav {
+    display: flex; width: fit-content; max-width: 100%; margin: 0 auto 24px;
+    padding: 6px; gap: 6px; border-radius: 16px;
+    border: 1px solid #ffffff16; background: #0b1629; box-shadow: 0 8px 24px #0002;
+  }
+  .hub-navigation .mobile-nav-item {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 120px; min-height: 44px; padding: 10px 22px;
+    color: #a6b5ca; background: transparent; border: 1px solid transparent;
+    border-radius: 11px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .hub-navigation .mobile-nav-item.active {
+    color: #f5f9ff; background: linear-gradient(135deg, #274775, #172e50); border-color: #8bc5ff35;
+  }
+  .hub-navigation .mobile-nav-item:hover { color: #fff; background-color: #ffffff09; }
+  .hub-navigation .mobile-nav-icon { display: none; }
+  .hub-navigation button:focus-visible,
+  .hub-game-grid .game-card-play:focus-visible { outline: 3px solid #7dd3fc; outline-offset: -3px; }
+  .hub-intro {
+    padding: 28px 32px; border-radius: 24px;
+    background: radial-gradient(ellipse at top right, #26578744, transparent 65%), linear-gradient(135deg, #14243c, #0a1220);
+  }
+  .hub-intro .section-title { margin-top: 12px; font-size: clamp(24px, 3vw, 36px); letter-spacing: -0.04em; }
+  .hub-category-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+  .hub-category {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 80px; min-height: 40px; padding: 8px 18px; border-radius: 12px;
+    border: 1px solid #ffffff16; background: #101c30; color: #9eafc7;
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .hub-category.active { background: #203b60; border-color: #8bc5ff66; color: #fff; }
+  .live-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #12d69b; box-shadow: 0 0 9px #12d69b80; }
+  .hub-section-heading { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 16px; }
+  .hub-section-heading .section-title { margin: 0; }
+  .hub-section-heading > span { color: #9eafc7; font-size: 13px; }
+  .hub-game-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+  .hub-game-grid .game-card { padding: 0; border-radius: 20px; background: #0b1629; }
+  .hub-game-grid .game-card:hover { transform: translateY(-4px); box-shadow: 0 16px 36px #0005; }
+  .hub-game-grid .game-card-play { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .hub-game-grid .game-card-media { position: relative; margin: 0; border: 0; border-radius: 20px; aspect-ratio: 4 / 3; }
+  .hub-game-grid .game-card-image { position: absolute; inset: 0; z-index: 1; object-position: center; }
+  .hub-game-grid .game-card-art { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: linear-gradient(145deg, #0ea5e9, #172554); }
+  .hub-game-grid .game-card-image + .game-card-art { background: linear-gradient(to top, #020617b8, transparent 65%); }
+  .hub-game-grid .game-card-art span { color: #fff; font-family: Orbitron, sans-serif; font-size: 28px; font-weight: 800; font-style: italic; letter-spacing: -0.04em; text-shadow: 0 4px 16px #0008; transform: rotate(-6deg); }
+  .game-card--speed-dash .game-card-art { background: linear-gradient(145deg, #fb923c, #be123c 55%, #3b0764); }
+  .game-card--night-shift .game-card-art { background: radial-gradient(circle at 50% 75%, #b91c1c, #111827 47%, #030712); }
+  .game-card--geometry-rush .game-card-art { background: linear-gradient(135deg, #581c87, #2563eb 48%, #06b6d4); }
+  .game-card--color-rush .game-card-art { background: conic-gradient(from 45deg, #f43f5e, #facc15, #22c55e, #3b82f6, #a855f7, #f43f5e); }
+  .game-card--speed-minesweeper .game-card-art { background: radial-gradient(circle at 30% 25%, #4ade80, #14532d 50%, #052e16); }
+  .game-card--pro-golf .game-card-art { background: linear-gradient(170deg, #86efac, #16a34a 45%, #1d4ed8 80%, #0b1f5e); }
+  .hub-game-grid .game-ribbon { display: block; position: absolute; z-index: 4; top: 12px; left: -26px; width: 110px; padding: 5px; transform: rotate(-40deg); background: #168eea; color: #fff; font-size: 10px; font-weight: 800; text-align: center; text-transform: uppercase; }
+  .hub-game-grid .game-live-badge { display: flex; position: absolute; z-index: 4; top: 12px; right: 12px; align-items: center; padding: 6px 9px; border-radius: 20px; background: #0b1425b8; color: #fff; font-size: 10px; font-weight: 800; }
+  .hub-game-grid .game-card-overlay { display: block; position: absolute; z-index: 4; inset: auto 0 0; padding: 48px 18px 18px; background: linear-gradient(transparent, #020617ed); }
+  .hub-game-grid .game-card-overlay .game-title { margin: 0; font-size: 18px; font-weight: 800; color: #fff; }
+  .hub-game-grid .game-card-cta { margin-top: 4px; color: #65f3c4; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+  .hub-game-grid .game-card-info { display: none; }
+  body.results-view #wagers-card { width: min(100%, 940px); margin-top: 0; }
+  body.results-view .wager-row { padding: 20px; gap: 24px; align-items: center; }
+  body.results-view .wager-actions { gap: 10px; }
+  body.results-view .reveal-match-btn { min-width: 148px; }
+  body.game-view .game-shell:not(.game-started) { width: min(100%, 800px); }
+  body.game-view .game-shell:not(.game-started) .game-shell-header { gap: 14px; }
+  :is(#change-email-form, #change-password-form, #cash-withdrawal-form) input {
+    flex: 0 0 auto; width: 100%; height: 44px; min-height: 44px; max-height: 44px; border-radius: 12px;
+  }
+  .result-reveal { width: min(90vw, 480px); padding: 40px; }
+}

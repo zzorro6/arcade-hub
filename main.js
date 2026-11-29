@@ -3,11 +3,6 @@
 const SUPABASE_URL = "https://wokarixqtacrqkupudom.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indva2FyaXhxdGFjcnFrdXB1ZG9tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM2MDA4NjAsImV4cCI6MjA3OTE3Njg2MH0.rJKRCRYyJnzMv2uAoQ4NqjGRbCSa3nvELedbJIOGyAk";
 
-// --- Square config (client-safe: Application ID + Location ID are NOT secret) ---
-const SQUARE_APPLICATION_ID = "sq0idp-q3md1Qjk_f8vDVLtja_e0Q";
-const SQUARE_LOCATION_ID = "LHHF2CGR2B5YQ";
-const SQUARE_WEB_SDK_URL = "https://web.squarecdn.com/v1/square.js";
-
 let supabaseClient = null;
 
 if (SUPABASE_URL !== "https://YOUR-PROJECT.supabase.co") {
@@ -640,75 +635,11 @@ window.showProvablyFairInfo = function(serverSeedHash, serverSeed = null, gameId
   });
 }
 
-let squareSdkLoadPromise = null;
-function loadSquareSdk() {
-  if (window.Square) return Promise.resolve(window.Square);
-  if (squareSdkLoadPromise) return squareSdkLoadPromise;
-
-  squareSdkLoadPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = SQUARE_WEB_SDK_URL;
-    script.onload = () => {
-      if (window.Square) resolve(window.Square);
-      else reject(new Error("Square SDK failed to load"));
-    };
-    script.onerror = () => reject(new Error("Square SDK failed to load"));
-    document.head.appendChild(script);
-  });
-
-  return squareSdkLoadPromise;
-}
-
-async function startCardDeposit(amountCash, sourceId) {
-  if (!supabaseClient) return { ok: false, error: "Not connected" };
-
-  const {
-    data: { session },
-    error: sessionError,
-  } = await supabaseClient.auth.getSession();
-
-  if (sessionError || !session || !session.access_token) {
-    console.error("No auth session found for card deposit", sessionError);
-    return { ok: false, error: "You must be logged in to deposit." };
-  }
-
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/functions/v1/create-square-payment`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ amountCash, sourceId }),
-      }
-    );
-
-    const json = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      console.error("create-square-payment failed", res.status, json);
-      return { ok: false, error: json?.error || "Payment failed. Please try again." };
-    }
-
-    await loadCurrentUser();
-    return { ok: true };
-  } catch (err) {
-    console.error("Error calling create-square-payment", err);
-    return { ok: false, error: "Failed to reach payment processor. Please try again." };
-  }
-}
-
 function openDepositModal() {
   if (!supabaseClient) return;
 
   const existing = document.getElementById("deposit-modal-overlay");
   if (existing) existing.remove();
-
-  let depositMethod = "btc"; // 'btc' | 'card'
-  let squareCard = null;
-  let squarePayments = null;
 
   const overlay = document.createElement("div");
   overlay.id = "deposit-modal-overlay";
@@ -724,17 +655,10 @@ function openDepositModal() {
           <span class="auth-label">Amount (USD)</span>
           <input name="amount" type="number" min="1" step="1" placeholder="1" required />
         </label>
-        <div class="small-text" style="margin-top:0.4rem;margin-bottom:0.2rem;">
-          Choose payment method
+        <div class="small-text" style="margin-top:0.4rem;margin-bottom:0.4rem;">
+          Card deposits are paused while the regulated skill-gaming processor is being integrated. Bitcoin checkout is available.
         </div>
-        <div style="display:flex;gap:0.4rem;margin-bottom:0.4rem;flex-wrap:wrap;">
-          <button type="button" id="deposit-method-card" class="btn" style="padding:0.35rem 0.7rem;font-size:0.8rem;">Card</button>
-          <button type="button" id="deposit-method-btc" class="btn btn-secondary" style="padding:0.35rem 0.7rem;font-size:0.8rem;">Bitcoin</button>
-          <button type="button" class="btn btn-secondary" disabled style="opacity:0.55;padding:0.35rem 0.7rem;font-size:0.8rem;">Apple Pay (coming soon)</button>
-          <button type="button" class="btn btn-secondary" disabled style="opacity:0.55;padding:0.35rem 0.7rem;font-size:0.8rem;">Google Pay (coming soon)</button>
-        </div>
-        <div id="square-card-container" style="display:none;margin-bottom:0.6rem;min-height:40px;"></div>
-        <button class="btn" type="submit" id="deposit-submit" style="width:100%;margin-top:0.2rem;">Pay with Card</button>
+        <button class="btn" type="submit" id="deposit-submit" style="width:100%;margin-top:0.2rem;">Continue with Bitcoin</button>
       </form>
       <div id="deposit-error" class="error" style="margin-top:0.4rem;min-height:1.1em;"></div>
       <div class="small-text" style="margin-top:0.3rem;color:#9ca3af;">
@@ -745,12 +669,7 @@ function openDepositModal() {
 
   document.body.appendChild(overlay);
 
-  const close = () => {
-    if (squareCard) {
-      try { squareCard.destroy(); } catch (e) { /* ignore */ }
-    }
-    overlay.remove();
-  };
+  const close = () => overlay.remove();
 
   const closeBtn = document.getElementById("deposit-modal-close");
   if (closeBtn) closeBtn.addEventListener("click", close);
@@ -762,41 +681,6 @@ function openDepositModal() {
   const form = document.getElementById("deposit-form");
   const errorEl = document.getElementById("deposit-error");
   const submitBtn = document.getElementById("deposit-submit");
-  const cardContainer = document.getElementById("square-card-container");
-  const btcBtn = document.getElementById("deposit-method-btc");
-  const cardBtn = document.getElementById("deposit-method-card");
-
-  async function ensureSquareCard() {
-    if (squareCard) return squareCard;
-    if (errorEl) errorEl.textContent = "";
-    try {
-      const Square = await loadSquareSdk();
-      squarePayments = Square.payments(SQUARE_APPLICATION_ID, SQUARE_LOCATION_ID);
-      squareCard = await squarePayments.card();
-      await squareCard.attach("#square-card-container");
-      return squareCard;
-    } catch (err) {
-      console.error("Failed to initialize Square card form", err);
-      if (errorEl) errorEl.textContent = "Could not load card payment form. Please try again.";
-      return null;
-    }
-  }
-
-  function setMethod(method) {
-    depositMethod = method;
-    if (cardBtn) cardBtn.className = method === "card" ? "btn" : "btn btn-secondary";
-    if (btcBtn) btcBtn.className = method === "btc" ? "btn" : "btn btn-secondary";
-    if (cardContainer) cardContainer.style.display = method === "card" ? "block" : "none";
-    if (submitBtn) submitBtn.textContent = method === "card" ? "Pay with Card" : "Continue with Bitcoin";
-    if (errorEl) errorEl.textContent = "";
-    if (method === "card") ensureSquareCard();
-  }
-
-  if (cardBtn) cardBtn.addEventListener("click", () => setMethod("card"));
-  if (btcBtn) btcBtn.addEventListener("click", () => setMethod("btc"));
-
-  // Default to card since it's the fastest path; pre-load the SDK.
-  setMethod("card");
 
   if (form && submitBtn) {
     form.addEventListener("submit", async (event) => {
@@ -812,40 +696,6 @@ function openDepositModal() {
 
       if (!Number.isFinite(amount) || amount < 1 || !Number.isInteger(amount)) {
         errorEl.textContent = "Enter a whole-dollar amount of at least $1.";
-        return;
-      }
-
-      if (depositMethod === "card") {
-        if (!squareCard) {
-          errorEl.textContent = "Card form is still loading. Please try again in a moment.";
-          return;
-        }
-
-        submitBtn.disabled = true;
-        submitBtn.textContent = "Processing...";
-
-        try {
-          const result = await squareCard.tokenize();
-          if (result.status !== "OK") {
-            const detail = result.errors?.[0]?.message || "Card validation failed.";
-            errorEl.textContent = detail;
-            return;
-          }
-
-          const outcome = await startCardDeposit(amount, result.token);
-          if (!outcome.ok) {
-            errorEl.textContent = outcome.error || "Payment failed. Please try again.";
-            return;
-          }
-
-          close();
-        } catch (err) {
-          console.error("Card deposit failed", err);
-          errorEl.textContent = "Something went wrong. Please try again.";
-        } finally {
-          submitBtn.disabled = false;
-          submitBtn.textContent = "Pay with Card";
-        }
         return;
       }
 
@@ -1628,43 +1478,18 @@ async function startBitcoinDeposit(amountCash = 5) {
   }
 }
 
-async function startBitcoinWithdrawal(amountCash, btcAddress) {
+async function startBitcoinWithdrawal(amountCash, lightningInvoice) {
   if (!supabaseClient) return false;
-
-  const {
-    data: { session },
-    error: sessionError,
-  } = await supabaseClient.auth.getSession();
-
-  if (sessionError || !session || !session.access_token) {
-    console.error("No auth session found for withdrawal", sessionError);
+  const { error } = await supabaseClient.rpc('rpc_request_withdrawal', {
+    p_amount: amountCash,
+    p_lightning_invoice: lightningInvoice,
+  });
+  if (error) {
+    console.error('Withdrawal request failed', error);
     return false;
   }
-
-  try {
-    const res = await fetch(
-      "https://chyhilxjcjjzeragkkoq.functions.supabase.co/create-btc-withdrawal",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ amountCash, lightningInvoice: btcAddress }),
-      }
-    );
-
-    if (!res.ok) {
-      console.error("create-btc-withdrawal failed", res.status, await res.text());
-      return false;
-    }
-
-    await loadCurrentUser();
-    return true;
-  } catch (err) {
-    console.error("Error calling create-btc-withdrawal", err);
-    return false;
-  }
+  await loadCurrentUser();
+  return true;
 }
 
 async function loadCashActivity() {
@@ -1788,7 +1613,7 @@ const gameCards = [
   {
     id: "pro-golf",
     title: "Pro Golf",
-    description: "3-hole match play: par 3, 4 & 5. Pick a club, aim, put spin on the ball. Points for distance plus big bonuses for beating par — same course for both players.",
+    description: "One seeded par 3, 4, or 5 hole. Choose your club, aim, and set your spin. Earn distance and finish bonuses on the same course and wind as your opponent.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -1864,6 +1689,11 @@ function renderHub() {
   };
 
   mainContent.innerHTML = `
+    <nav class="hub-navigation mobile-bottom-nav" aria-label="Primary navigation">
+      <button class="mobile-nav-item" data-mobile-target="results"><span class="mobile-nav-icon">▤</span><span>Results</span></button>
+      <button class="mobile-nav-item active" data-mobile-target="games"><span class="mobile-nav-icon">◆</span><span>Play</span></button>
+      <button class="mobile-nav-item" data-mobile-target="account"><span class="mobile-nav-icon">●</span><span>Account</span></button>
+    </nav>
     <section class="card hub-intro">
       <div class="badge">Skill arcade</div>
       <h2 class="section-title">Pick a game. Set a score. Win.</h2>
@@ -1936,11 +1766,6 @@ function renderHub() {
       }</div>
     </section>
 
-    <nav class="mobile-bottom-nav" aria-label="Primary navigation">
-      <button class="mobile-nav-item" data-mobile-target="results"><span class="mobile-nav-icon">▤</span><span>Results</span></button>
-      <button class="mobile-nav-item active" data-mobile-target="games"><span class="mobile-nav-icon">◆</span><span>Play</span></button>
-      <button class="mobile-nav-item" data-mobile-target="account"><span class="mobile-nav-icon">●</span><span>Account</span></button>
-    </nav>
   `;
 
   document.querySelectorAll("[data-game-filter]").forEach((filterBtn) => {
@@ -2137,10 +1962,8 @@ function unlockGameArea() {
         'speed-minesweeper': speedMinesweeperState, 'flappy-race': flappyState };
       const state = states[currentGameId];
       try {
-        if (currentGameId === 'speed-dash' && speedDashState?.participantId && !speedDashState.practice) {
-          const { error } = await supabaseClient.from('race_participants')
-            .update({ position: speedDashState.position, finished_at: new Date().toISOString() })
-            .eq('id', speedDashState.participantId).eq('player_id', currentUser.id);
+        if (currentGameId === 'speed-dash' && speedDashState?.lobbyId && !speedDashState.practice) {
+          const { error } = await supabaseClient.rpc('rpc_race_forfeit', { p_lobby_id: speedDashState.lobbyId });
           if (error) throw error;
         } else if (state?.inWager && state.matchId && state.playerSlot) {
           const value = await requestCurrentGameScore();
@@ -2472,11 +2295,7 @@ async function handleGermsWagerClick() {
     germsState.serverSeed = match.serverSeed || null;
     germsState.antiCheatSession = AntiCheat.createSession('avoid_germs', match.id, currentUser.id);
 
-    if (isCashMode) {
-      await loadCurrentUser();
-    } else {
-      await adjustCurrentUserCoins(-wagerAmount);
-    }
+    await loadCurrentUser();
 
     try {
       const oppId = slot === "player1" ? match.player2_id : match.player1_id;
@@ -4306,10 +4125,14 @@ async function handleSignup(event) {
       id: user.id,
       username,
       email,
-      coin_balance: 1000,
     });
 
     if (insertError) throw insertError;
+    try {
+      await supabaseClient.rpc('rpc_grant_signup_bonus');
+    } catch (bonusError) {
+      console.warn('Signup bonus is unavailable', bonusError);
+    }
 
     await loadCurrentUser();
     closeAuthModal();
@@ -4586,44 +4409,23 @@ async function handleSpinWheelGo(slots, sliceDeg) {
     resultEl.className = "spin-wheel-result";
   }
 
-  const winIndex = Math.floor(Math.random() * slots.length);
-  const prize = slots[winIndex];
+  let winIndex = 0;
+  let prize = slots[0];
 
   try {
-    const nowIso = new Date().toISOString();
-    const newCashBalance = Number(((currentUser.cash_balance ?? 0) + prize.amount).toFixed(2));
-
-    // Pay out immediately - the animation below is purely cosmetic playback
-    // of a result that has already been recorded.
-    const { data, error } = await supabaseClient
-      .from("profiles")
-      .update({
-        cash_balance: newCashBalance,
-        last_daily_at: nowIso, // reused column: tracks last free-spin claim time
-      })
-      .eq("id", currentUser.id)
-      .select("cash_balance, last_daily_at")
-      .single();
-
+    const { data: claim, error } = await supabaseClient.rpc('rpc_claim_free_spin');
     if (error) throw error;
 
-    currentUser.cash_balance = data.cash_balance;
-    currentUser.last_daily_at = data.last_daily_at;
-    updateBalanceDisplay();
+    const serverPrize = {
+      amount: Number(claim.amount),
+      jackpot: !!claim.jackpot,
+    };
+    const matchingIndexes = slots.map((slot, index) => slot.amount === serverPrize.amount ? index : -1).filter((index) => index >= 0);
+    winIndex = matchingIndexes[Math.floor(Math.random() * matchingIndexes.length)] ?? 0;
+    prize = { ...slots[winIndex], ...serverPrize };
 
-    // Log the spin result for admin auditing (fire-and-forget; a failure
-    // here shouldn't block the player from seeing their winnings).
-    supabaseClient
-      .from("spin_wheel_log")
-      .insert({
-        user_id: currentUser.id,
-        username: currentUser.username,
-        amount: prize.amount,
-        is_jackpot: !!prize.jackpot,
-      })
-      .then(({ error: logError }) => {
-        if (logError) console.error("Failed to log spin result", logError);
-      });
+    currentUser.last_daily_at = claim.last_daily_at;
+    await loadCurrentUser();
 
     const centerAngle = winIndex * sliceDeg + sliceDeg / 2;
     const extraSpins = 6 + Math.floor(Math.random() * 3); // 6-8 full turns for effect
@@ -4664,37 +4466,28 @@ async function handleSpinWheelGo(slots, sliceDeg) {
 async function createMatchForGame(gameId, wager, maxPlayers = 2) {
   if (!supabaseClient || !currentUser) return null;
 
-  const { data, error } = await supabaseClient
-    .from("matches")
-    .insert({
-      game_id: gameId,
-      wager,
-      player1_id: currentUser.id,
-      status: "open",
-      max_players: maxPlayers,
-    })
-    .select("id, game_id, wager, status, player1_id, player2_id, player3_id, max_players")
-    .single();
+  const { data, error } = await supabaseClient.rpc('rpc_join_coin_match', {
+    p_game_id: gameId,
+    p_wager: wager,
+    p_max_players: maxPlayers,
+  });
+  if (error) throw error;
+  const match = data?.match;
+  if (!match) throw new Error('Match entry failed');
 
-  if (error) {
-    console.error(error);
-    throw error;
-  }
-
-  // Create Provably Fair record for this match
   try {
-    const pfGame = await ProvablyFair.createGame(gameId, data.id, currentUser.id);
+    const pfGame = await ProvablyFair.createGame(gameId, match.id, currentUser.id);
     if (pfGame) {
-      data.provablyFairId = pfGame.id;
-      data.serverSeedHash = pfGame.serverSeedHash;
-      data.serverSeed = pfGame.serverSeed;
-      data.clientSeed = pfGame.clientSeed;
+      match.provablyFairId = pfGame.id;
+      match.serverSeedHash = pfGame.serverSeedHash;
+      match.serverSeed = pfGame.serverSeed;
+      match.clientSeed = pfGame.clientSeed;
     }
   } catch (e) {
     console.error('Error creating provably fair record:', e);
   }
 
-  return data;
+  return { match, slot: data.player_slot };
 }
 
 async function createCashMatchForGame(gameId, cashEntry) {
@@ -4733,7 +4526,46 @@ async function createCashMatchForGame(gameId, cashEntry) {
   }
 }
 
+function getWagerResultElementForGame(gameId) {
+  return document.getElementById({
+    "flappy-race": "flappy-wager-result",
+    "avoid-germs": "germs-wager-result",
+    "night-shift": "night-shift-wager-result",
+    "geometry-rush": "geometry-rush-wager-result",
+    "color-rush": "color-rush-wager-result",
+    "speed-minesweeper": "speed-minesweeper-wager-result",
+    "pro-golf": "pro-golf-wager-result",
+  }[gameId] || '');
+}
+
 async function submitMatchScore(matchId, playerSlot, score, finished = true) {
+  if (!supabaseClient || !currentUser) return;
+  const { data, error } = await supabaseClient.rpc('rpc_submit_match_score', {
+    p_match_id: matchId,
+    p_player_slot: playerSlot,
+    p_score: Math.floor(score),
+    p_finished: finished,
+  });
+  if (error) {
+    console.error(error);
+    throw error;
+  }
+  const match = data?.match;
+  if (!match || !finished) return;
+
+  const resultEl = getWagerResultElementForGame(match.game_id);
+  const message = match.status === 'complete'
+    ? (match.winner_id
+      ? 'Match complete. Open Tournament Results to reveal your result.'
+      : 'Match complete. Entry refunded.')
+    : 'Score submitted. Waiting for the match to finish.';
+  if (resultEl) resultEl.textContent = message;
+  else if (match.status === 'complete') alert(message);
+  if (match.status === 'complete') await loadCurrentUser();
+}
+
+async function submitMatchScoreLegacy(matchId, playerSlot, score, finished = true) {
+  return;
   if (!supabaseClient || !currentUser) return;
 
   // Support player1, player2, or player3
@@ -5007,114 +4839,16 @@ async function submitMatchScore(matchId, playerSlot, score, finished = true) {
   }
 }
 
-async function adjustCurrentUserCash(delta) {
-  if (!supabaseClient || !currentUser || !delta) return;
-
-  const { data, error } = await supabaseClient
-    .from("profiles")
-    .update({ cash_balance: Number(((currentUser.cash_balance ?? 0) + delta).toFixed(2)) })
-    .eq("id", currentUser.id)
-    .select("cash_balance")
-    .single();
-
-  if (error) {
-    console.error(error);
-    throw error;
-  }
-
-  currentUser.cash_balance = data.cash_balance;
-  render();
-}
-
-async function adjustCurrentUserCoins(delta) {
-  if (!supabaseClient || !currentUser || !delta) return;
-
-  const { data, error } = await supabaseClient
-    .from("profiles")
-    .update({ coin_balance: (currentUser.coin_balance ?? 0) + delta })
-    .eq("id", currentUser.id)
-    .select("coin_balance")
-    .single();
-
-  if (error) {
-    console.error(error);
-    throw error;
-  }
-
-  currentUser.coin_balance = data.coin_balance;
-  render();
-}
-
-// Same as above but doesn't trigger render() - use when you need to preserve current UI state
-async function adjustCurrentUserCoinsNoRender(delta) {
-  if (!supabaseClient || !currentUser || !delta) return;
-
-  const { data, error } = await supabaseClient
-    .from("profiles")
-    .update({ coin_balance: (currentUser.coin_balance ?? 0) + delta })
-    .eq("id", currentUser.id)
-    .select("coin_balance")
-    .single();
-
-  if (error) {
-    console.error(error);
-    throw error;
-  }
-
-  currentUser.coin_balance = data.coin_balance;
-  // Update header coin display directly
-  const coinEl = document.querySelector('.header-coins');
-  if (coinEl) coinEl.textContent = `${data.coin_balance.toLocaleString()} coins`;
-}
-
 async function findOrCreateGermsMatch(wagerAmount) {
   if (!supabaseClient || !currentUser) return { match: null, slot: null };
-
-  const { data: openMatches, error: selectError } = await supabaseClient
-    .from("matches")
-    .select("id, game_id, wager, status, player1_id, player2_id")
-    .eq("game_id", "avoid-germs")
-    .eq("wager", wagerAmount)
-    .eq("status", "open")
-    .is("player2_id", null)
-    .neq("player1_id", currentUser.id)
-    .order("created_at", { ascending: true })
-    .limit(1);
-
-  if (selectError && selectError.code !== "PGRST116") {
-    console.error(selectError);
-    throw selectError;
+  const joined = await createMatchForGame("avoid-germs", wagerAmount, 2);
+  const pfData = await ProvablyFair.getVerificationData(joined.match.id);
+  if (pfData) {
+    joined.match.provablyFairId = pfData.id;
+    joined.match.serverSeedHash = pfData.server_seed_hash;
+    joined.match.serverSeed = pfData.server_seed;
   }
-
-  const openMatch = openMatches && openMatches.length > 0 ? openMatches[0] : null;
-
-  if (openMatch) {
-    const { data: joinedRows, error: updateError } = await supabaseClient
-      .from("matches")
-      .update({ player2_id: currentUser.id, status: "in_progress" })
-      .eq("id", openMatch.id)
-      .select("id, game_id, wager, status, player1_id, player2_id");
-
-    if (updateError) {
-      console.error(updateError);
-      throw updateError;
-    }
-
-    const joined = joinedRows && joinedRows.length > 0 ? joinedRows[0] : openMatch;
-
-    // Fetch existing provably fair data for this match
-    const pfData = await ProvablyFair.getVerificationData(joined.id);
-    if (pfData) {
-      joined.provablyFairId = pfData.id;
-      joined.serverSeedHash = pfData.server_seed_hash;
-      joined.serverSeed = pfData.server_seed;
-    }
-
-    return { match: joined, slot: "player2" };
-  }
-
-  const created = await createMatchForGame("avoid-germs", wagerAmount);
-  return { match: created, slot: "player1" };
+  return joined;
 }
 
 async function loadAndRenderWagers() {
@@ -5207,93 +4941,19 @@ async function loadAndRenderWagers() {
     return;
   }
 
-  // Handle per-client tie refunds (winner payouts handled by rpc_settle_match).
-  // Only process regular matches (not speed dash)
+  // Ask the server to resolve abandoned matches and apply idempotent refunds.
   for (const m of (data || [])) {
-    const isParticipant =
-      m.player1_id === currentUser.id || m.player2_id === currentUser.id;
-    if (!isParticipant) continue;
-
-    // Proactively resolve matches that have sat unresolved (nobody joined,
-    // or an opponent joined but never finished their run) past the timeout
-    // window, instead of waiting for someone to call submitMatchScore.
-    if (m.status !== "complete") {
-      const createdMs = m.created_at ? new Date(m.created_at).getTime() : null;
-      const isStale = createdMs && Date.now() - createdMs >= MATCH_TIMEOUT_MS;
-      if (isStale) {
-        try {
-          // Any submitted score resolves the match by score — a live partial
-          // score still counts; a side that never submitted forfeits. Only a
-          // match with no scores at all falls through to a refund.
-          const anyScored = m.player2_id && (m.player1_score != null || m.player2_score != null);
-          if (anyScored) {
-            const staleWinner =
-              (m.player2_score ?? -Infinity) > (m.player1_score ?? -Infinity) ? m.player2_id :
-              (m.player1_score ?? -Infinity) > (m.player2_score ?? -Infinity) ? m.player1_id : null;
-            const { data: scoreRows, error: scoreErr } = await supabaseClient
-              .from("matches")
-              .update(staleWinner ? { status: "complete", winner_id: staleWinner } : { status: "complete" })
-              .eq("id", m.id)
-              .neq("status", "complete")
-              .select("id");
-            if (!scoreErr && scoreRows && scoreRows.length > 0 && staleWinner) {
-              console.info('Match ready to reveal', m.id);
-              await loadCurrentUser();
-            }
-            m.status = "complete";
-            m.winner_id = staleWinner;
-          }
-          // Conditional update: only flip to "complete" if it hasn't
-          // already been resolved with a real winner by a concurrent client.
-          const { data: updatedRows, error: updateError } = await supabaseClient
-            .from("matches")
-            .update({ status: "complete" })
-            .eq("id", m.id)
-            .neq("status", "complete")
-            .is("winner_id", null)
-            .select("id, status, winner_id");
-
-          if (updateError) {
-            console.error("Failed to auto-resolve stale match", updateError);
-          } else if (updatedRows && updatedRows.length > 0) {
-            m.status = "complete";
-          } else {
-            // Already resolved (with or without a winner) by someone else;
-            // refresh our local copy so the rest of this loop/render uses
-            // the real outcome instead of stale "pending" data.
-            const { data: freshMatch } = await supabaseClient
-              .from("matches")
-              .select("status, winner_id")
-              .eq("id", m.id)
-              .single();
-            if (freshMatch) {
-              m.status = freshMatch.status;
-              m.winner_id = freshMatch.winner_id;
-            }
-          }
-        } catch (e) {
-          console.error("Failed to auto-resolve stale match", e);
-        }
-      }
-    }
-
-    if (m.status === "complete" && !m.winner_id) {
-      const isCashMatch = m.currency === "CASH";
-      const refundAmount = isCashMatch ? m.cash_entry : m.wager;
-      const refundKey = `tie_refunded_${m.id}_${currentUser.id}`;
-      try {
-        const already = window.localStorage.getItem(refundKey);
-        if (!already && refundAmount) {
-          if (isCashMatch) {
-            await adjustCurrentUserCash(refundAmount);
-          } else {
-            await adjustCurrentUserCoins(refundAmount);
-          }
-          window.localStorage.setItem(refundKey, "1");
-        }
-      } catch (e) {
-        console.error("Failed to process tie refund", e);
-      }
+    const isParticipant = [m.player1_id, m.player2_id].includes(currentUser.id);
+    const stale = m.status !== 'complete' && m.created_at && Date.now() - new Date(m.created_at).getTime() >= MATCH_TIMEOUT_MS;
+    const needsRefund = m.status === 'complete' && !m.winner_id;
+    if (!isParticipant || (!stale && !needsRefund)) continue;
+    try {
+      const { data: swept, error: sweepError } = await supabaseClient.rpc('rpc_sweep_match', { p_match_id: m.id });
+      if (sweepError) throw sweepError;
+      if (swept?.match) Object.assign(m, swept.match);
+      if (m.status === 'complete') await loadCurrentUser();
+    } catch (e) {
+      console.error('Failed to resolve or refund match', e);
     }
   }
 
@@ -5313,6 +4973,20 @@ async function loadAndRenderWagers() {
       console.error('Reveal setup is unavailable', revealError);
     }
   }
+  const raceLobbyIds = speedDashData.map((race) => race.id);
+  let revealsByRaceId = {};
+  if (raceLobbyIds.length) {
+    const { data: raceReveals, error: raceRevealError } = await supabaseClient
+      .from('race_reveals').select('race_lobby_id,outcome,payout_amount,currency')
+      .eq('player_id', currentUser.id).in('race_lobby_id', raceLobbyIds);
+    if (!raceRevealError) {
+      revealAvailable = true;
+      revealsByRaceId = Object.fromEntries((raceReveals || []).map((entry) => [entry.race_lobby_id, entry]));
+    } else {
+      console.error('Race reveal setup is unavailable', raceRevealError);
+    }
+  }
+
   let ledgerByMatchId = {};
   if (regularMatchIds.length > 0) {
     try {
@@ -5478,7 +5152,7 @@ async function loadAndRenderWagers() {
       displayAmount = -entryAmount; // negative because it's been paid
     }
 
-    const reveal = revealsByMatchId[m.id];
+    const reveal = m._isSpeedDash ? revealsByRaceId[m.id] : revealsByMatchId[m.id];
     if (reveal) {
       isWin = reveal.outcome === 'won';
       isLoss = reveal.outcome === 'lost';
@@ -5496,7 +5170,7 @@ async function loadAndRenderWagers() {
     // However, if this user lost a match and cannot see the ledger row due
     // to RLS, we still want to count their loss (net is already -wager).
     const hasLedger = !!ledger;
-    const shouldCountInTotals = hasLedger || isTie || (isLoss && !hasLedger);
+    const shouldCountInTotals = hasLedger || !!reveal || isTie || (isLoss && !hasLedger);
     if (m.status === "complete" && shouldCountInTotals) {
       totalCount += 1;
       if (isWin) winCount += 1;
@@ -5528,8 +5202,8 @@ async function loadAndRenderWagers() {
       isCash,
       entryAmount,
       provablyFair: pfData || null,
-      unrevealed: !m._isSpeedDash && m.status === 'complete' && Boolean(m.winner_id) && !revealsByMatchId[m.id],
-      reveal: revealsByMatchId[m.id] || null,
+      unrevealed: m.status === 'complete' && Boolean(m.winner_id) && !reveal,
+      reveal: reveal || null,
     };
   });
 
@@ -5620,7 +5294,10 @@ async function loadAndRenderWagers() {
       button.disabled = true;
       button.textContent = 'Revealing…';
       try {
-        const result = await requestMatchReveal(button.dataset.revealMatch);
+        const row = enriched.find((entry) => entry.match.id === button.dataset.revealMatch);
+        const result = row?.match._isSpeedDash
+          ? await requestRaceReveal(button.dataset.revealMatch)
+          : await requestMatchReveal(button.dataset.revealMatch);
         const dialog = document.createElement('dialog');
         dialog.className = `result-reveal result-reveal--${result.outcome}`;
         const title = document.createElement('h2');
@@ -5678,6 +5355,22 @@ async function requestMatchReveal(matchId) {
     throw new Error('Could not read the reveal receipt. Refresh Results before trying again.');
   }
   return result;
+}
+
+async function requestRaceReveal(lobbyId) {
+  if (!currentUser || !supabaseClient) throw new Error('Sign in to reveal a result.');
+  if (typeof lobbyId !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(lobbyId)) {
+    throw new Error('Invalid race. Refresh Results and try again.');
+  }
+  const userId = currentUser.id;
+  const { data: result, error } = await supabaseClient.rpc('rpc_reveal_race', { p_lobby_id: lobbyId });
+  if (error) throw error;
+  if (!result || result.race_lobby_id !== lobbyId || result.player_id !== userId || currentUser?.id !== userId
+      || !['won', 'lost', 'refunded'].includes(result.outcome) || !['CASH', 'COIN'].includes(result.currency)
+      || result.payout_amount == null || !Number.isFinite(Number(result.payout_amount)) || Number(result.payout_amount) < 0) {
+    throw new Error('Could not read the reveal receipt. Refresh Results before trying again.');
+  }
+  return { ...result, match_id: lobbyId };
 }
 
 async function loadLeaderboardForGame(gameId, containerId) {
@@ -6385,207 +6078,46 @@ function mountSpeedDash() {
     if (debugEl) debugEl.textContent = `state=${s.status}, distance=${s.distance}, entry=${entryAmount} ${currency}`;
 
     try {
-      // First, clean up any old WAITING participation (not finished games - we need those for history!)
-      // Get waiting lobby IDs first
-      const { data: waitingLobbies } = await supabaseClient
-        .from("race_lobbies")
-        .select("id")
-        .eq("status", "waiting");
-      
-      if (waitingLobbies && waitingLobbies.length > 0) {
-        const waitingLobbyIds = waitingLobbies.map(l => l.id);
-        await supabaseClient
-          .from("race_participants")
-          .delete()
-          .eq("player_id", currentUser.id)
-          .in("lobby_id", waitingLobbyIds);
-      }
-
-      // Look for an open lobby with matching settings
-      const { data: openLobbies, error: lobbyError } = await supabaseClient
-        .from("race_lobbies")
-        .select("*")
-        .eq("distance", s.distance)
-        .eq("entry_fee", entryAmount)
-        .eq("currency", currency)
-        .eq("max_players", s.maxPlayers)
-        .eq("status", "waiting")
-        .lt("current_players", s.maxPlayers)
-        .order("created_at", { ascending: true })
-        .limit(1);
-
-      if (lobbyError) throw lobbyError;
-
-      let lobby;
-      if (openLobbies && openLobbies.length > 0) {
-        lobby = openLobbies[0];
-        console.log('[SpeedDash] Found existing lobby:', lobby.id, 'maxPlayers:', lobby.max_players);
-      } else {
-        // No lobby found - create one, but first add a small delay to reduce race conditions
-        await new Promise(r => setTimeout(r, 100 + Math.random() * 200));
-        
-        // Search again after delay (another player may have created one)
-        const { data: retryLobbies } = await supabaseClient
-          .from("race_lobbies")
-          .select("*")
-          .eq("distance", s.distance)
-          .eq("entry_fee", entryAmount)
-          .eq("currency", currency)
-          .eq("max_players", s.maxPlayers)
-          .eq("status", "waiting")
-          .lt("current_players", s.maxPlayers)
-          .order("created_at", { ascending: true })
-          .limit(1);
-        
-        if (retryLobbies && retryLobbies.length > 0) {
-          lobby = retryLobbies[0];
-          console.log('[SpeedDash] Found lobby on retry:', lobby.id);
-        } else {
-          // Still no lobby - create one
-          const { data: newLobby, error: createError } = await supabaseClient
-            .from("race_lobbies")
-            .insert({
-              distance: s.distance,
-              entry_fee: entryAmount,
-              currency: currency,
-              status: "waiting",
-              max_players: s.maxPlayers,
-              current_players: 0,
-            })
-            .select()
-            .single();
-
-          if (createError) throw createError;
-          lobby = newLobby;
-          console.log('[SpeedDash] Created new lobby:', lobby.id, 'for', s.maxPlayers, 'players');
-        }
-      }
+      const { data: joinData, error: joinError } = await supabaseClient.rpc('rpc_join_race', {
+        p_distance: s.distance,
+        p_entry_fee: entryAmount,
+        p_currency: currency,
+        p_max_players: s.maxPlayers,
+      });
+      if (joinError) throw joinError;
+      const lobby = joinData?.lobby;
+      const myParticipant = joinData?.participant;
+      if (!lobby || !myParticipant) throw new Error('Race entry failed');
 
       s.lobbyId = lobby.id;
-      
-      // Read currency from lobby to ensure state is correct (especially for player 2)
-      console.log('[SpeedDash] Lobby data:', JSON.stringify(lobby));
-      
-      // Read max_players from lobby (important for player 2/3 joining)
-      s.maxPlayers = lobby.max_players || 2;
-      
-      // If lobby has currency column, use it; otherwise keep UI selection
-      if (lobby.currency !== undefined && lobby.currency !== null) {
-        s.isCashMode = lobby.currency === "CASH";
-        if (s.isCashMode) {
-          s.cashEntry = parseFloat(lobby.entry_fee) || entryAmount;
-          s.entryFee = 0;
-        } else {
-          s.entryFee = parseInt(lobby.entry_fee) || entryAmount;
-          s.cashEntry = null;
-        }
-      } else {
-        // Currency column doesn't exist - use the values we already set from UI
-        console.log('[SpeedDash] No currency column, using UI selection:', dashCashMode);
-      }
-      console.log('[SpeedDash] After lobby join - isCashMode:', s.isCashMode, 'maxPlayers:', s.maxPlayers, 'cashEntry:', s.cashEntry, 'entryFee:', s.entryFee);
+      s.participantId = myParticipant.id;
+      s.myLane = myParticipant.lane;
+      s.maxPlayers = lobby.max_players || s.maxPlayers;
+      s.isCashMode = lobby.currency === 'CASH';
+      s.cashEntry = s.isCashMode ? parseFloat(lobby.entry_fee) : null;
+      s.entryFee = s.isCashMode ? 0 : parseInt(lobby.entry_fee);
 
-      // Get current participants to determine lane
-      const { data: existingParticipants } = await supabaseClient
-        .from("race_participants")
-        .select("id, lobby_id, lane, player_id, username, position")
-        .eq("lobby_id", lobby.id);
-
-      // Check if we're already in this lobby
-      const alreadyIn = existingParticipants?.find(p => p.player_id === currentUser.id);
-      if (alreadyIn) {
-      }
-
-      const usedLanes = existingParticipants?.map(p => p.lane) || [];
-      let myLane = 1;
-      const maxLanes = s.maxPlayers || 2;
-      while (usedLanes.includes(myLane) && myLane <= maxLanes) myLane++;
-
-      // Join the lobby
-      // Only insert if we weren't already in this lobby
-      let myParticipant = alreadyIn || null;
-      if (!alreadyIn) {
-        const { data: participant, error: joinError } = await supabaseClient
-          .from("race_participants")
-          .insert({
-            lobby_id: lobby.id,
-            player_id: currentUser.id,
-            username: currentUser.username,
-            lane: myLane,
-            position: 0,
-          })
-          .select()
-          .single();
-
-        if (joinError) throw joinError;
-        myParticipant = participant;
-      }
-
-      if (myParticipant) {
-        s.participantId = myParticipant.id;
-        s.myLane = myParticipant.lane;
-      }
-
-      // Create Provably Fair record for this game
       try {
         const pfGame = await ProvablyFair.createGame('speed_dash', lobby.id, currentUser.id);
         if (pfGame) {
           s.provablyFairId = pfGame.id;
           s.serverSeedHash = pfGame.serverSeedHash;
-          s.serverSeed = pfGame.serverSeed; // Store for reveal after game
-          console.log('[ProvablyFair] Game created, hash:', pfGame.serverSeedHash.substring(0, 16) + '...');
+          s.serverSeed = pfGame.serverSeed;
         }
       } catch (pfErr) {
         console.warn('[ProvablyFair] Could not create record:', pfErr);
       }
 
-      // Seed local participants list BEFORE coin deduction (which triggers re-render)
-      const others = existingParticipants || [];
-      const combined = myParticipant && !alreadyIn ? [...others, myParticipant] : others;
+      const { data: participants } = await supabaseClient
+        .from('race_participants')
+        .select('id, lobby_id, lane, player_id, username, position, finished_at')
+        .eq('lobby_id', lobby.id)
+        .order('lane');
+      const combined = participants || [myParticipant];
       s.participants = combined;
-      s.status = "waiting"; // Set BEFORE adjustCurrentUserCoins so re-render preserves state
-
-      // Only deduct entry if we just joined (not already in this lobby)
-      if (alreadyIn) {
-        console.log('[SpeedDash] Already in lobby, skipping deduction');
-      } else {
-        // Deduct entry fee (this may trigger render() but state is preserved now)
-        console.log('[SpeedDash] Deducting entry - isCashMode:', s.isCashMode, 'cashEntry:', s.cashEntry, 'entryFee:', s.entryFee);
-        statusEl.textContent = `Deducting ${s.isCashMode ? '$' + s.cashEntry : s.entryFee + ' coins'}...`;
-        
-        if (s.isCashMode && s.cashEntry) {
-          // Cash mode - deduct from cash_balance via server
-          const oldBalance = currentUser.cash_balance || 0;
-          const newBalance = oldBalance - s.cashEntry;
-          console.log('[SpeedDash] CASH DEDUCTION - old:', oldBalance, 'amount:', s.cashEntry, 'new:', newBalance);
-          
-          const { data: deductData, error: cashErr } = await supabaseClient
-            .from("profiles")
-            .update({ cash_balance: newBalance })
-            .eq("id", currentUser.id)
-            .select("cash_balance")
-            .single();
-          
-          if (cashErr) {
-            console.error('[SpeedDash] Cash deduction error:', cashErr);
-            throw cashErr;
-          }
-          console.log('[SpeedDash] Cash deducted successfully:', deductData);
-          currentUser.cash_balance = deductData?.cash_balance ?? newBalance;
-          // Update UI balance display without full render
-          updateBalanceDisplay();
-        } else {
-          console.log('[SpeedDash] COIN DEDUCTION - amount:', s.entryFee);
-          await adjustCurrentUserCoins(-s.entryFee);
-          updateBalanceDisplay();
-        }
-      }
-
-      // Update lobby player count
-      await supabaseClient
-        .from("race_lobbies")
-        .update({ current_players: (lobby.current_players || 0) + 1 })
-        .eq("id", lobby.id);
+      s.status = 'waiting';
+      await loadCurrentUser();
+      updateBalanceDisplay();
 
       // Show waiting UI FIRST (before updateWaitingUI which might start countdown)
       // Use fresh DOM refs in case render() was called during adjustCurrentUserCoins
@@ -6787,18 +6319,17 @@ function mountSpeedDash() {
       debugEl.textContent = `state=${s.status}, players=${count}/${maxPlayers}`;
     }
 
-    // Auto-start when all players join - set countdown start time in database for sync
+    // Ask the server to start a synchronized countdown once the lobby fills.
     if (count >= maxPlayers && (s.status === "waiting" || s.status === "idle")) {
       s.status = "countdown";
-      // Set the countdown start time in database so all clients sync
-      const countdownStart = new Date().toISOString();
-      supabaseClient
-        .from("race_lobbies")
-        .update({ status: "countdown", countdown_started_at: countdownStart })
-        .eq("id", s.lobbyId)
-        .then(() => {
-          startCountdown(countdownStart);
-        });
+      supabaseClient.rpc('rpc_race_ready', { p_lobby_id: s.lobbyId }).then(({ data, error }) => {
+        if (error) {
+          console.error(error);
+          s.status = 'waiting';
+          return;
+        }
+        startCountdown(data?.countdown_started_at);
+      });
     }
   }
 
@@ -6875,11 +6406,14 @@ function mountSpeedDash() {
       clickZoneEl.onclick = handleClick;
     }
 
-    // Update lobby to racing
-    await supabaseClient
-      .from("race_lobbies")
-      .update({ status: "racing", started_at: new Date().toISOString() })
-      .eq("id", s.lobbyId);
+    // Ask the server to mark the race live.
+    const { data: raceLobby, error: beginError } = await supabaseClient.rpc('rpc_race_begin', { p_lobby_id: s.lobbyId });
+    if (beginError) {
+      console.error(beginError);
+      s.status = 'waiting';
+      return;
+    }
+    if (raceLobby?.started_at) s.startedAt = raceLobby.started_at;
 
     // Start animation loop
     speedDashAnimId = requestAnimationFrame(raceLoop);
@@ -7013,56 +6547,24 @@ function mountSpeedDash() {
     }
     
     s.lastClickTime = now;
+
+    const { data: click, error: clickError } = await supabaseClient.rpc('rpc_race_click', { p_lobby_id: s.lobbyId });
+    if (clickError) {
+      console.error(clickError);
+      return;
+    }
+    if (!click?.accepted) return;
+
     s.clickCount++;
+    s.position = Number(click.position) || s.position;
+    s.fatigue = Number(click.fatigue) || 0;
+    if (click.winner_id) s.finishedWinnerId = click.winner_id;
 
-    // Calculate distance per click (with fatigue)
-    // Base: 1.2-1.8 meters per click (~55-85 clicks to win)
-    const baseDistance = 1.2 + Math.random() * 0.6;
-    // At 0% stamina (fatigue=1.0), you only get 10% distance!
-    const fatigueMultiplier = Math.max(0.1, 1 - s.fatigue * 0.9);
-    const distance = baseDistance * fatigueMultiplier;
-
-    // Increase fatigue with every click (faster = more fatigue, can drain to 0!)
-    if (timeSinceLastClick < 60) {
-      // Inhuman speed - massive fatigue
-      s.fatigue = Math.min(1.0, s.fatigue + 0.15);
-    } else if (timeSinceLastClick < 100) {
-      // Very fast clicking - high fatigue
-      s.fatigue = Math.min(1.0, s.fatigue + 0.10);
-    } else if (timeSinceLastClick < 150) {
-      // Fast clicking - medium fatigue
-      s.fatigue = Math.min(1.0, s.fatigue + 0.06);
-    } else if (timeSinceLastClick < 250) {
-      // Normal clicking - small fatigue
-      s.fatigue = Math.min(1.0, s.fatigue + 0.03);
-    } else if (timeSinceLastClick < 400) {
-      // Slow clicking - minimal fatigue
-      s.fatigue = Math.min(1.0, s.fatigue + 0.01);
-    }
-    // Very slow clicking (>400ms) = no fatigue added, lets you recover
-
-    s.position += distance;
-
-    // Update position in database (throttled)
-    if (s.clickCount % 3 === 0 || s.position >= s.distance) {
-      await supabaseClient
-        .from("race_participants")
-        .update({ position: s.position })
-        .eq("id", s.participantId);
-    }
-
-    // Update local participant
     const myParticipant = s.participants.find(p => p.player_id === currentUser?.id);
-    if (myParticipant) {
-      myParticipant.position = s.position;
-    }
+    if (myParticipant) myParticipant.position = s.position;
 
     renderTrack();
-
-    // Check if we finished
-    if (s.position >= s.distance) {
-      finishRace();
-    }
+    if (click.finished || s.position >= s.distance) finishRace();
   }
 
   async function finishRace() {
@@ -7082,28 +6584,7 @@ function mountSpeedDash() {
       speedDashAnimId = null;
     }
 
-    // Update our finish time
-    await supabaseClient
-      .from("race_participants")
-      .update({ 
-        position: s.distance,
-        finished_at: new Date().toISOString(),
-        placement: 1 
-      })
-      .eq("id", s.participantId);
-
-    // Set us as winner in lobby
-    await supabaseClient
-      .from("race_lobbies")
-      .update({ 
-        status: "complete",
-        winner_id: currentUser.id,
-        finished_at: new Date().toISOString()
-      })
-      .eq("id", s.lobbyId)
-      .eq("status", "racing"); // Only if still racing
-
-    showResult(currentUser.id);
+    showResult(s.finishedWinnerId || currentUser.id);
   }
 
   function checkForWinner() {
@@ -7116,6 +6597,35 @@ function mountSpeedDash() {
   }
 
   async function showResult(winnerId) {
+    const s = speedDashState;
+    s.status = 'finished';
+    const clickZoneEl = document.getElementById('dash-click-zone');
+    const resultEl = document.getElementById('dash-result');
+    const resultTextEl = document.getElementById('dash-result-text');
+    const playAgainBtn = document.getElementById('dash-play-again');
+    if (clickZoneEl) clickZoneEl.style.display = 'none';
+    if (speedDashAnimId) {
+      cancelAnimationFrame(speedDashAnimId);
+      speedDashAnimId = null;
+    }
+    cleanupSubscription();
+
+    if (s.provablyFairId) {
+      try { await ProvablyFair.revealGame(s.provablyFairId); } catch (e) { console.warn(e); }
+    }
+
+    if (resultTextEl) {
+      const fairBadge = s.serverSeedHash
+        ? `<br><div style="margin-top:0.5rem;cursor:pointer;" onclick="showProvablyFairInfo('${s.serverSeedHash}', '${s.serverSeed}', '${s.lobbyId}')">${renderProvablyFairBadge(s.serverSeedHash, true)}</div>`
+        : '';
+      resultTextEl.innerHTML = `<span style="color:#22c55e;font-size:2rem;">Race complete</span><br><span style="font-size:1.1rem;color:#cbd5e1;">Open Tournament Results to reveal your result.</span>${fairBadge}`;
+    }
+    if (resultEl) resultEl.style.display = 'block';
+    setTimeout(() => { if (playAgainBtn) playAgainBtn.style.display = 'block'; }, 3000);
+  }
+
+  async function showResultLegacy(winnerId) {
+    return;
     const s = speedDashState;
     s.status = "finished";
 
@@ -7300,40 +6810,9 @@ function mountSpeedDash() {
     const s = speedDashState;
     
     try {
-      if (s.participantId) {
-        await supabaseClient
-          .from("race_participants")
-          .delete()
-          .eq("id", s.participantId);
-      }
-
       if (s.lobbyId) {
-        // Get current count and decrement
-        const { data: lobby } = await supabaseClient
-          .from("race_lobbies")
-          .select("current_players")
-          .eq("id", s.lobbyId)
-          .single();
-        
-        if (lobby) {
-          await supabaseClient
-            .from("race_lobbies")
-            .update({ current_players: Math.max(0, (lobby.current_players || 1) - 1) })
-            .eq("id", s.lobbyId);
-        }
-      }
-
-      // Refund entry
-      if (s.isCashMode && s.cashEntry) {
-        const { error: cashErr } = await supabaseClient
-          .from("profiles")
-          .update({ cash_balance: (currentUser.cash_balance || 0) + s.cashEntry })
-          .eq("id", currentUser.id);
-        if (!cashErr) {
-          currentUser.cash_balance = (currentUser.cash_balance || 0) + s.cashEntry;
-        }
-      } else if (s.entryFee) {
-        await adjustCurrentUserCoins(s.entryFee);
+        const { error } = await supabaseClient.rpc('rpc_race_cancel', { p_lobby_id: s.lobbyId });
+        if (error) throw error;
       }
       await loadCurrentUser();
     } catch (err) {
@@ -7416,8 +6895,9 @@ loadCurrentUser();
 // Collapse the account card to just the balance once the page scrolls.
 const topbarEl = document.querySelector(".topbar");
 if (topbarEl) {
-  const syncTopbar = () => topbarEl.classList.toggle("topbar--compact", window.scrollY > 70);
+  const syncTopbar = () => topbarEl.classList.toggle("topbar--compact", window.scrollY > 70 && window.innerWidth <= 820);
   window.addEventListener("scroll", syncTopbar, { passive: true });
+  window.addEventListener("resize", syncTopbar);
   syncTopbar();
 }
 

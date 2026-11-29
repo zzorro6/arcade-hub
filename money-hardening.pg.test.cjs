@@ -1,0 +1,145 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { PGlite } = require(process.env.PGLITE_MODULE_PATH || '@electric-sql/pglite');
+
+const revealSql = fs.readFileSync(path.join(__dirname, 'reveal-claims.sql'), 'utf8');
+const moneySql = fs.readFileSync(path.join(__dirname, 'money-hardening.sql'), 'utf8');
+const winner = '20000000-0000-4000-8000-000000000001';
+const loser = '20000000-0000-4000-8000-000000000002';
+const admin = '20000000-0000-4000-8000-000000000003';
+const house = '1a2b3c4d-5e6f-7081-9203-4b5c6d7e8f90';
+
+test('money hardening migration and audited flows execute in PostgreSQL', async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const query = async (sql, params = []) => (await db.query(sql, params)).rows;
+  await db.exec(`
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE SCHEMA auth;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
+      $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS
+      $$ SELECT current_setting('request.jwt.claim.role', true) $$;
+    CREATE TABLE public.profiles (
+      id uuid PRIMARY KEY, username text UNIQUE, email text,
+      cash_balance numeric NOT NULL DEFAULT 0, coin_balance numeric NOT NULL DEFAULT 0,
+      kyc_status text, last_daily_at timestamptz
+    );
+    CREATE TABLE public.matches (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), game_id text, status text,
+      player1_id uuid, player2_id uuid, player3_id uuid,
+      player1_score bigint, player2_score bigint, player3_score bigint,
+      winner_id uuid, max_players integer DEFAULT 2, currency text,
+      cash_entry numeric, wager bigint, settled_at timestamptz,
+      created_at timestamptz DEFAULT now()
+    );
+    CREATE TABLE public.fees_ledger (
+      id bigserial PRIMARY KEY, match_id uuid, race_lobby_id uuid, game_id text,
+      winner_id uuid, total_entry numeric, fee_amount numeric, payout_amount numeric,
+      currency text, created_at timestamptz DEFAULT now()
+    );
+    CREATE TABLE public.spin_wheel_log (
+      id bigserial PRIMARY KEY, user_id uuid, username text, amount numeric,
+      is_jackpot boolean, created_at timestamptz DEFAULT now()
+    );
+    CREATE TABLE public.race_lobbies (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), distance integer, entry_fee numeric,
+      currency text, status text, winner_id uuid, max_players integer,
+      current_players integer DEFAULT 0, created_at timestamptz DEFAULT now(),
+      finished_at timestamptz
+    );
+    CREATE TABLE public.race_participants (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), lobby_id uuid, player_id uuid,
+      username text, lane integer, position numeric DEFAULT 0,
+      finished_at timestamptz, placement integer,
+      created_at timestamptz DEFAULT now()
+    );
+    CREATE TABLE public.deposits (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, cash_amount numeric,
+      provider text, status text, created_at timestamptz DEFAULT now()
+    );
+    CREATE TABLE public.withdrawals (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, amount_cash numeric,
+      status text, created_at timestamptz DEFAULT now()
+    );
+    CREATE FUNCTION public.rpc_settle_match(p_match_id uuid) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END $$;
+    INSERT INTO public.profiles(id, username, cash_balance, coin_balance, kyc_status)
+    VALUES
+      ('${winner}', 'winner', 100, 1000, 'approved'),
+      ('${loser}', 'loser', 100, 1000, 'approved'),
+      ('${admin}', 'zoominz9', 100, 1000, 'approved'),
+      ('${house}', 'house', 0, 0, 'approved');
+  `);
+  await db.exec(revealSql);
+  await db.exec(moneySql);
+  await db.exec(moneySql);
+
+  const as = async (user, role, fn) => {
+    await db.exec('RESET ROLE');
+    await query("SELECT set_config('request.jwt.claim.sub', $1, false)", [user || '']);
+    await query("SELECT set_config('request.jwt.claim.role', $1, false)", [role || 'anon']);
+    await db.exec(`SET ROLE ${role || 'anon'}`);
+    try { return await fn(); } finally { await db.exec('RESET ROLE'); }
+  };
+  const balance = async (user) => {
+    const [row] = await query('SELECT cash_balance, coin_balance FROM public.profiles WHERE id=$1', [user]);
+    return { cash: Number(row.cash_balance), coins: Number(row.coin_balance) };
+  };
+
+  await t.test('signup bonus is server-side and one-time', async () => {
+    const [result] = await as(winner, 'authenticated', () => query('SELECT public.rpc_grant_signup_bonus() AS result'));
+    assert.equal(Number(result.result.coin_balance), 2000);
+    const [again] = await as(winner, 'authenticated', () => query('SELECT public.rpc_grant_signup_bonus() AS result'));
+    assert.equal(Number(again.result.coin_balance), 2000);
+  });
+
+  await t.test('coin match entry, score resolution, and reveal are ledger-backed', async () => {
+    const [firstJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_coin_match('avoid-germs',100,2) AS result"));
+    const matchId = firstJoin.result.match.id;
+    const [secondJoin] = await as(loser, 'authenticated', () => query("SELECT public.rpc_join_coin_match('avoid-germs',100,2) AS result"));
+    assert.equal(secondJoin.result.player_slot, 'player2');
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 200]));
+    const [resolved] = await as(loser, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true) AS result', [matchId, 'player2', 100]));
+    assert.equal(resolved.result.resolved, true);
+    const [claim] = await as(winner, 'authenticated', () => query('SELECT public.rpc_reveal_match($1) AS result', [matchId]));
+    assert.equal(claim.result.outcome, 'won');
+    assert.equal(Number(claim.result.payout_amount), 170);
+    assert.equal((await balance(winner)).coins, 2070);
+    assert.equal((await balance(house)).coins, 30);
+  });
+
+  await t.test('free spin is claimed once by the server', async () => {
+    const [claim] = await as(winner, 'authenticated', () => query('SELECT public.rpc_claim_free_spin() AS result'));
+    assert.ok(Number(claim.result.amount) > 0);
+    await assert.rejects(as(winner, 'authenticated', () => query('SELECT public.rpc_claim_free_spin()')), /cooling down/);
+  });
+
+  await t.test('race entry, server click, finish, forfeit, and reveal are controlled', async () => {
+    const [joinOne] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_race(100,1,'CASH',2) AS result"));
+    const lobbyId = joinOne.result.lobby.id;
+    const [joinTwo] = await as(loser, 'authenticated', () => query("SELECT public.rpc_join_race(100,1,'CASH',2) AS result"));
+    assert.equal(joinTwo.result.lobby.id, lobbyId);
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_race_ready($1)', [lobbyId]));
+    await query("UPDATE public.race_lobbies SET countdown_started_at=now()-interval '5 seconds' WHERE id=$1", [lobbyId]);
+    await as(loser, 'authenticated', () => query('SELECT public.rpc_race_begin($1)', [lobbyId]));
+    await query('UPDATE public.race_participants SET position=99.9 WHERE lobby_id=$1 AND player_id=$2', [lobbyId, winner]);
+    const [click] = await as(winner, 'authenticated', () => query('SELECT public.rpc_race_click($1) AS result', [lobbyId]));
+    assert.equal(click.result.finished, true);
+    const [claim] = await as(winner, 'authenticated', () => query('SELECT public.rpc_reveal_race($1) AS result', [lobbyId]));
+    assert.equal(claim.result.outcome, 'won');
+    assert.equal(Number(claim.result.payout_amount), 1.7);
+    assert.equal((await balance(house)).cash, 0.3);
+  });
+
+  await t.test('withdrawals require KYC and admin review refunds rejects', async () => {
+    const before = (await balance(winner)).cash;
+    const [withdrawal] = await as(winner, 'authenticated', () => query("SELECT public.rpc_request_withdrawal(5,'lnbc1test') AS result"));
+    assert.equal(withdrawal.result.status, 'pending_review');
+    assert.equal((await balance(winner)).cash, before - 5);
+    const [reviewed] = await as(admin, 'authenticated', () => query('SELECT public.rpc_admin_review_withdrawal($1,$2,$3) AS result', [withdrawal.result.id, 'reject', 'fraud review']));
+    assert.equal(reviewed.result.status, 'rejected');
+    assert.equal((await balance(winner)).cash, before);
+  });
+});
