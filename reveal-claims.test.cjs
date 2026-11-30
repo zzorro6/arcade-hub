@@ -102,7 +102,7 @@ function watchHarness(latest) {
   return { context, container, callbacks, reads: () => reads, refreshes: () => refreshes };
 }
 
-const pendingMatch = () => ({ id: matchId, status: 'active', winner_id: null, settled_at: null, created_at: new Date().toISOString() });
+const pendingMatch = () => ({ id: matchId, status: 'active', winner_id: null, settled_at: null, player1_id: userId, player2_id: '30000000-0000-4000-8000-000000000003', max_players: 2, created_at: new Date().toISOString() });
 
 test('results watcher reloads when a match finishes without repeated full-page loads', async () => {
   const row = pendingMatch();
@@ -130,10 +130,11 @@ test('results watcher stops after navigation or cancellation', async () => {
   }
 });
 
-test('refunded matches are not swept repeatedly and refresh the balance once', () => {
+test('unfilled matches stay pending and completed ties require review instead of automatic refunds', () => {
   assert.match(source, /refunded_at/);
-  assert.match(source, /!m\.winner_id && !m\.refunded_at/);
-  assert.match(source, /balanceMayHaveChanged\) await loadCurrentUser\(false\)/);
+  assert.match(source, /!stale\) continue/);
+  assert.match(source, /Needs review/);
+  assert.doesNotMatch(moneySql, /PERFORM public\._match_refund_all\(p_match_id\)/);
 });
 
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {

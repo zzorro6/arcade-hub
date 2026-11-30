@@ -401,10 +401,9 @@ BEGIN
   v_all_finished := v_all_joined AND (SELECT bool_and(slot = ANY(v_fins)) FROM unnest(v_required) slot);
   v_timed_out := v_match.created_at IS NULL OR v_match.created_at <= now() - interval '10 minutes';
 
-  IF v_all_finished OR (v_timed_out AND v_match.status <> 'complete') THEN
+  IF v_all_finished OR (v_timed_out AND v_all_joined AND v_match.status <> 'complete') THEN
     v_winner := public._match_top_winner(v_match);
     UPDATE public.matches SET status = 'complete', winner_id = v_winner WHERE id = p_match_id;
-    IF v_winner IS NULL THEN PERFORM public._match_refund_all(p_match_id); END IF;
   END IF;
 
   SELECT * INTO v_match FROM public.matches WHERE id = p_match_id;
@@ -435,12 +434,10 @@ BEGIN
   PERFORM set_config('arcade.allow_match_write', 'on', true);
   v_participants := (v_match.player1_id IS NOT NULL)::int + (v_match.player2_id IS NOT NULL)::int + (v_match.player3_id IS NOT NULL)::int;
   IF v_match.status <> 'complete'
+     AND v_participants >= COALESCE(v_match.max_players, 2)
      AND (v_match.created_at IS NULL OR v_match.created_at <= now() - interval '10 minutes') THEN
-    v_winner := CASE WHEN v_participants >= 2 THEN public._match_top_winner(v_match) ELSE NULL END;
+    v_winner := public._match_top_winner(v_match);
     UPDATE public.matches SET status = 'complete', winner_id = v_winner WHERE id = p_match_id;
-    IF v_winner IS NULL THEN PERFORM public._match_refund_all(p_match_id); END IF;
-  ELSIF v_match.status = 'complete' AND v_match.winner_id IS NULL THEN
-    PERFORM public._match_refund_all(p_match_id);
   END IF;
   SELECT * INTO v_match FROM public.matches WHERE id = p_match_id;
   RETURN jsonb_build_object('match', to_jsonb(v_match));

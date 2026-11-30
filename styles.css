@@ -1108,6 +1108,12 @@ img, canvas, iframe, svg {
   color: #facc15;
 }
 
+.status-review {
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(251, 146, 60, 0.7);
+  color: #fdba74;
+}
+
 .status-pending,
 .status-inprogress {
   background: rgba(59, 130, 246, 0.12);

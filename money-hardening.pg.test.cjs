@@ -111,6 +111,27 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal(refund.count, 1);
   });
 
+  await t.test('unfilled matches stay pending and tied matches require review', async () => {
+    const pendingId = '50000000-0000-4000-8000-000000000001';
+    const tiedId = '50000000-0000-4000-8000-000000000002';
+    await query(`INSERT INTO public.matches(id,game_id,status,player1_id,max_players,currency,wager,created_at)
+      VALUES($1,'review-game','open',$2,2,'COIN',100,now()-interval '1 hour')`, [pendingId, winner]);
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_sweep_match($1)', [pendingId]));
+    const [pending] = await query('SELECT status,refunded_at FROM public.matches WHERE id=$1', [pendingId]);
+    assert.equal(pending.status, 'open');
+    assert.equal(pending.refunded_at, null);
+
+    await query(`INSERT INTO public.matches(id,game_id,status,player1_id,player2_id,player1_score,player2_score,max_players,currency,wager)
+      VALUES($1,'review-game','complete',$2,$3,100,100,2,'COIN',100)`, [tiedId, winner, loser]);
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_sweep_match($1)', [tiedId]));
+    const [tied] = await query('SELECT status,winner_id,refunded_at FROM public.matches WHERE id=$1', [tiedId]);
+    assert.equal(tied.status, 'complete');
+    assert.equal(tied.winner_id, null);
+    assert.equal(tied.refunded_at, null);
+    const [refunds] = await query("SELECT count(*)::int AS count FROM public.account_transactions WHERE kind='match_refund'");
+    assert.equal(refunds.count, 0);
+  });
+
   await t.test('legacy paid matches and races reveal without paying twice', async () => {
     const matchId = '40000000-0000-4000-8000-000000000001';
     const raceId = '40000000-0000-4000-8000-000000000002';

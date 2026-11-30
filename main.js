@@ -1651,7 +1651,11 @@ function startResultsWatch(matches, container) {
         .select('id,status,winner_id,settled_at').in('id', matches.map((match) => match.id));
       if (epoch !== resultsWatchEpoch) return;
       if (error) throw error;
-      const timedOut = matches.some((match) => match.status !== 'complete' && Date.now() - new Date(match.created_at).getTime() >= MATCH_TIMEOUT_MS);
+      const timedOut = matches.some((match) => {
+        const seats = [match.player1_id, match.player2_id, match.player3_id].filter(Boolean).length;
+        return match.status !== 'complete' && seats >= (match.max_players || 2)
+          && Date.now() - new Date(match.created_at).getTime() >= MATCH_TIMEOUT_MS;
+      });
       if (snapshot(latest || []) !== initial || timedOut) {
         await loadAndRenderWagers();
         return;
@@ -4862,10 +4866,10 @@ async function loadAndRenderWagers() {
   const { data, error } = await supabaseClient
     .from("matches")
     .select(
-      "id, game_id, wager, cash_entry, currency, status, winner_id, player1_id, player2_id, player1_score, player2_score, created_at, settled_at, refunded_at"
+      "id, game_id, wager, cash_entry, currency, status, winner_id, player1_id, player2_id, player3_id, max_players, player1_score, player2_score, player3_score, created_at, settled_at, refunded_at"
     )
     // Only show matches this user participated in
-    .or(`player1_id.eq.${currentUser.id},player2_id.eq.${currentUser.id}`)
+    .or(`player1_id.eq.${currentUser.id},player2_id.eq.${currentUser.id},player3_id.eq.${currentUser.id}`)
     .order("created_at", { ascending: false })
     .limit(20);
   
@@ -4941,13 +4945,12 @@ async function loadAndRenderWagers() {
     return;
   }
 
-  // Ask the server to resolve abandoned matches and apply idempotent refunds.
+  // Ask the server to resolve timed-out matches only after every seat is filled.
   let balanceMayHaveChanged = false;
   for (const m of (data || [])) {
-    const isParticipant = [m.player1_id, m.player2_id].includes(currentUser.id);
+    const isParticipant = [m.player1_id, m.player2_id, m.player3_id].includes(currentUser.id);
     const stale = m.status !== 'complete' && m.created_at && Date.now() - new Date(m.created_at).getTime() >= MATCH_TIMEOUT_MS;
-    const needsRefund = m.status === 'complete' && !m.winner_id && !m.refunded_at;
-    if (!isParticipant || (!stale && !needsRefund)) continue;
+    if (!isParticipant || !stale) continue;
     try {
       const { data: swept, error: sweepError } = await supabaseClient.rpc('rpc_sweep_match', { p_match_id: m.id });
       if (sweepError) throw sweepError;
@@ -5092,10 +5095,15 @@ async function loadAndRenderWagers() {
       statusKey = "inprogress";
     } else if (m.status === "complete") {
       if (!m.winner_id) {
-        const refundEntry = m.currency === "CASH" ? (m.cash_entry || 0) : (m.wager || 0);
-        statusLabel = m.currency === "CASH" ? `Refunded $${refundEntry.toFixed(2)}` : `Refunded ${refundEntry} coins`;
-        statusKey = "tie";
-        isTie = true;
+        if (m.refunded_at) {
+          const refundEntry = m.currency === "CASH" ? (m.cash_entry || 0) : (m.wager || 0);
+          statusLabel = m.currency === "CASH" ? `Refunded $${refundEntry.toFixed(2)}` : `Refunded ${refundEntry} coins`;
+          statusKey = "tie";
+          isTie = true;
+        } else {
+          statusLabel = "Needs review";
+          statusKey = "review";
+        }
       } else if (m.winner_id === currentUser.id) {
         statusLabel = "Completed - you won";
         statusKey = "win";
