@@ -257,7 +257,10 @@ BEGIN
 
   SELECT * INTO v_match FROM public.matches
    WHERE game_id = p_game_id AND wager = p_wager AND COALESCE(max_players,2) = p_max_players
-     AND status = 'open' AND player1_id IS DISTINCT FROM v_user
+     AND (status IN ('open','active','in_progress') OR status LIKE 'fin:%')
+     AND player1_id IS DISTINCT FROM v_user
+     AND player2_id IS DISTINCT FROM v_user
+     AND player3_id IS DISTINCT FROM v_user
      AND ((p_max_players = 2 AND player2_id IS NULL)
        OR (p_max_players = 3 AND (player2_id IS NULL OR player3_id IS NULL)))
    ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED;
@@ -270,10 +273,16 @@ BEGIN
       jsonb_build_object('game_id', p_game_id));
     IF v_slot = 'player2' THEN
       UPDATE public.matches SET player2_id = v_user,
-        status = CASE WHEN p_max_players = 2 OR v_match.player3_id IS NOT NULL THEN 'in_progress' ELSE status END
+        status = CASE
+          WHEN p_max_players = 2 OR v_match.player3_id IS NOT NULL
+            THEN CASE WHEN status LIKE 'fin:%' THEN status ELSE 'in_progress' END
+          ELSE status
+        END
       WHERE id = v_match.id;
     ELSE
-      UPDATE public.matches SET player3_id = v_user, status = 'in_progress' WHERE id = v_match.id;
+      UPDATE public.matches SET player3_id = v_user,
+        status = CASE WHEN status LIKE 'fin:%' THEN status ELSE 'in_progress' END
+      WHERE id = v_match.id;
     END IF;
   ELSE
     v_slot := 'player1';
@@ -314,7 +323,9 @@ BEGIN
 
   SELECT * INTO v_match FROM public.matches
    WHERE game_id = p_game_id AND currency = 'CASH' AND cash_entry = p_entry
-     AND status = 'open' AND player1_id IS DISTINCT FROM v_user AND player2_id IS NULL
+     AND (status IN ('open','active','in_progress') OR status LIKE 'fin:%')
+     AND player1_id IS DISTINCT FROM v_user AND player2_id IS NULL
+     AND player3_id IS NULL
      AND COALESCE(max_players,2) = 2
    ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED;
 
@@ -322,7 +333,9 @@ BEGIN
   IF v_match.id IS NOT NULL THEN
     PERFORM public._account_apply_delta(v_user, 'CASH', -p_entry, 'match_entry', 'match', v_match.id::text,
       jsonb_build_object('game_id', p_game_id));
-    UPDATE public.matches SET player2_id = v_user, status = 'in_progress' WHERE id = v_match.id;
+    UPDATE public.matches SET player2_id = v_user,
+      status = CASE WHEN status LIKE 'fin:%' THEN status ELSE 'in_progress' END
+    WHERE id = v_match.id;
   ELSE
     v_match_id := gen_random_uuid();
     PERFORM public._account_apply_delta(v_user, 'CASH', -p_entry, 'match_entry', 'match', v_match_id::text,

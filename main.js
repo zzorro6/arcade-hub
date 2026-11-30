@@ -5089,7 +5089,8 @@ async function loadAndRenderWagers() {
     let isLoss = false;
     let isTie = false;
 
-    if (m.status === "open" && !m.player2_id) {
+    const filledSeats = [m.player1_id, m.player2_id, m.player3_id].filter(Boolean).length;
+    if (m.status !== "complete" && filledSeats < (m.max_players || 2)) {
       statusLabel = "Pending opponent";
       statusKey = "pending";
     } else if (m.status !== "complete") {

@@ -171,6 +171,23 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal((await balance(house)).coins, 30);
   });
 
+  await t.test('a second player can join after the first score is submitted', async () => {
+    const [firstJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('pro-golf',1) AS result"));
+    const matchId = firstJoin.result.id;
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 500]));
+    const [waiting] = await query('SELECT status,player2_id FROM public.matches WHERE id=$1', [matchId]);
+    assert.equal(waiting.status, 'fin:player1');
+    assert.equal(waiting.player2_id, null);
+
+    const [secondJoin] = await as(loser, 'authenticated', () => query("SELECT public.rpc_join_cash_match('pro-golf',1) AS result"));
+    assert.equal(secondJoin.result.id, matchId);
+    assert.equal(secondJoin.result.player2_id, loser);
+    assert.equal(secondJoin.result.status, 'fin:player1');
+    const [resolved] = await as(loser, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true) AS result', [matchId, 'player2', 100]));
+    assert.equal(resolved.result.resolved, true);
+    assert.equal(resolved.result.match.winner_id, winner);
+  });
+
   await t.test('free spin is claimed once by the server', async () => {
     const [claim] = await as(winner, 'authenticated', () => query('SELECT public.rpc_claim_free_spin() AS result'));
     assert.ok(Number(claim.result.amount) > 0);

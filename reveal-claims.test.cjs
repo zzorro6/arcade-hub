@@ -135,6 +135,8 @@ test('unfilled matches stay pending and completed ties require review instead of
   assert.match(source, /seats >= \(m\.max_players \|\| 2\)/);
   assert.match(source, /!stale\) continue/);
   assert.match(source, /Needs review/);
+  assert.match(source, /Pending opponent/);
+  assert.match(moneySql, /status LIKE 'fin:%'/);
   assert.doesNotMatch(moneySql, /PERFORM public\._match_refund_all\(p_match_id\)/);
 });
 
