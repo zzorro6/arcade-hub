@@ -140,6 +140,14 @@ test('unfilled matches stay pending and completed ties require review instead of
   assert.doesNotMatch(moneySql, /PERFORM public\._match_refund_all\(p_match_id\)/);
 });
 
+test('paid golf shows a ten-minute timer and submits the latest score on expiry', () => {
+  assert.match(source, /submitTimedOutProGolf/);
+  assert.match(source, /MATCH_TIMEOUT_MS - Date\.now\(\)/);
+  assert.match(source, /submitMatchScore\(proGolfState\.matchId, proGolfState\.playerSlot, score, true\)/);
+  assert.match(source, /play-timer/);
+  assert.match(source, /Do not close or refresh during the match/);
+});
+
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {
   const row = { ...pendingMatch(), created_at: new Date(Date.now() - 660000).toISOString() };
   const h = watchHarness([row]);

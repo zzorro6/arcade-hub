@@ -98,12 +98,29 @@ body.immersive-play #game-shell {
   width: 100%; max-width: none; height: 100dvh; border: 0; border-radius: 0;
   background: #060c16; overflow: hidden;
 }
-body.immersive-play #game-shell > :not(#game-root):not(#play-toolbar) { display: none !important; }
+body.immersive-play #game-shell > :not(#game-root):not(#play-toolbar):not(#play-warning) { display: none !important; }
 #play-toolbar { display: none; }
 body.immersive-play #play-toolbar {
   display: flex; position: absolute; inset: 0 0 auto;
   padding: calc(env(safe-area-inset-top) + 6px) 12px 6px;
-  justify-content: space-between; align-items: center; background: #0b1425; z-index: 10;
+  justify-content: space-between; align-items: center; gap: 10px; background: #0b1425; z-index: 10;
+}
+#play-timer {
+  margin-left: auto; padding: 4px 9px; border-radius: 999px;
+  background: #17233a; color: #cbd5e1; font-size: 12px; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#play-timer.play-timer-expired { background: #7f1d1d; color: #fecaca; }
+#play-warning {
+  display: none;
+}
+body.immersive-play #play-warning.play-warning-active {
+  display: block; position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 8px);
+  transform: translateX(-50%); z-index: 11; max-width: min(92vw, 560px);
+  padding: 6px 10px; border-radius: 999px; background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(251, 191, 36, 0.35); color: #fde68a;
+  font-size: 11px; font-weight: 700; line-height: 1.25; text-align: center;
+  pointer-events: none;
 }
 body.immersive-play #game-shell #game-root {
   display: block;

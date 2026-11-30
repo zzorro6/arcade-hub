@@ -1927,6 +1927,54 @@ function requestCurrentGameScore() {
   });
 }
 
+let proGolfTimeoutSubmitting = false;
+
+function formatMatchClock(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+async function submitTimedOutProGolf() {
+  if (proGolfTimeoutSubmitting || !proGolfState?.inWager || !proGolfState.matchId || !proGolfState.playerSlot) return;
+  proGolfTimeoutSubmitting = true;
+  try {
+    let score = Number(document.getElementById('pro-golf-score')?.textContent);
+    try {
+      score = await requestCurrentGameScore();
+    } catch (_) {
+      // Fall back to the score shown by the hub if the iframe cannot respond.
+    }
+    if (!Number.isSafeInteger(score) || score < 0) score = 0;
+    await submitMatchScore(proGolfState.matchId, proGolfState.playerSlot, score, true);
+    proGolfState.gameOverReported = true;
+    proGolfState.inWager = false;
+    exitGameFullscreen();
+    stopAllGames();
+    currentView = 'hub';
+    currentGameId = null;
+    hubPanel = 'results';
+    render();
+    alert('Time expired. Your latest recorded score was submitted.');
+  } catch (error) {
+    console.error('Timed score submission failed', error);
+    const resultEl = document.getElementById('pro-golf-wager-result');
+    if (resultEl) resultEl.textContent = 'Time expired. Retrying score submission — do not close this page.';
+  } finally {
+    proGolfTimeoutSubmitting = false;
+  }
+}
+
+function updateProGolfPlayTimer(timerEl) {
+  if (!timerEl) return;
+  const active = currentGameId === 'pro-golf' && proGolfState?.inWager && proGolfState.matchCreatedAt;
+  timerEl.hidden = !active;
+  if (!active) return;
+  const remaining = new Date(proGolfState.matchCreatedAt).getTime() + MATCH_TIMEOUT_MS - Date.now();
+  timerEl.textContent = remaining > 0 ? `Time ${formatMatchClock(remaining)}` : 'Time expired';
+  timerEl.classList.toggle('play-timer-expired', remaining <= 30000);
+  if (remaining <= 0) void submitTimedOutProGolf();
+}
+
 function unlockGameArea() {
   document.getElementById("game-shell")?.classList.add("game-started");
   const gameFrame = document.querySelector('#game-root iframe');
@@ -1940,6 +1988,9 @@ function unlockGameArea() {
     toolbar.id = 'play-toolbar';
     const score = document.createElement('strong');
     score.textContent = 'Score: 0';
+    const timer = document.createElement('span');
+    timer.id = 'play-timer';
+    timer.hidden = true;
     const source = document.querySelector('#game-root .chicken-score');
     if (source) {
       const sync = () => { score.textContent = `Score: ${source.textContent}`; };
@@ -1953,7 +2004,8 @@ function unlockGameArea() {
       if (polling) return;
       polling = true;
       try { score.textContent = `Score: ${await requestCurrentGameScore()}`; } catch (_) {}
-      finally { polling = false; }
+      updateProGolfPlayTimer(timer);
+      polling = false;
     }, 500);
     const exit = document.createElement('button');
     exit.className = 'btn btn-secondary';
@@ -1983,8 +2035,14 @@ function unlockGameArea() {
         exit.disabled = false;
       }
     };
-    toolbar.append(score, exit);
-    document.getElementById('game-shell')?.append(toolbar);
+    toolbar.append(score, timer, exit);
+    const shell = document.getElementById('game-shell');
+    shell?.append(toolbar);
+    const warning = document.createElement('div');
+    warning.id = 'play-warning';
+    warning.className = proGolfState?.inWager ? 'play-warning-active' : '';
+    warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
+    shell?.append(warning);
   }
   document.querySelectorAll('[data-game-host]').forEach((host) => { host.hidden = false; });
   const iframe = document.querySelector("#game-root iframe[data-locked-src]");
@@ -3582,6 +3640,7 @@ async function handleProGolfWagerClick() {
     proGolfState.playerSlot = slot;
     proGolfState.gameOverReported = false;
     proGolfState.cashEntry = cashEntry;
+    proGolfState.matchCreatedAt = match.created_at || new Date().toISOString();
     proGolfState.provablyFairId = match.provablyFairId || null;
     proGolfState.serverSeedHash = match.serverSeedHash || null;
     proGolfState.serverSeed = match.serverSeed || null;
@@ -3675,6 +3734,7 @@ async function handleProGolfGameOver(score) {
     proGolfState.matchId = null;
     proGolfState.playerSlot = null;
     proGolfState.cashEntry = null;
+    proGolfState.matchCreatedAt = null;
 
     const btn = document.getElementById("pro-golf-wager");
     if (btn) {
