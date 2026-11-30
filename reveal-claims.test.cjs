@@ -132,6 +132,7 @@ test('results watcher stops after navigation or cancellation', async () => {
 
 test('unfilled matches stay pending and completed ties require review instead of automatic refunds', () => {
   assert.match(source, /refunded_at/);
+  assert.match(source, /seats >= \(m\.max_players \|\| 2\)/);
   assert.match(source, /!stale\) continue/);
   assert.match(source, /Needs review/);
   assert.doesNotMatch(moneySql, /PERFORM public\._match_refund_all\(p_match_id\)/);

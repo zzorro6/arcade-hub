@@ -4949,7 +4949,9 @@ async function loadAndRenderWagers() {
   let balanceMayHaveChanged = false;
   for (const m of (data || [])) {
     const isParticipant = [m.player1_id, m.player2_id, m.player3_id].includes(currentUser.id);
-    const stale = m.status !== 'complete' && m.created_at && Date.now() - new Date(m.created_at).getTime() >= MATCH_TIMEOUT_MS;
+    const seats = [m.player1_id, m.player2_id, m.player3_id].filter(Boolean).length;
+    const stale = m.status !== 'complete' && seats >= (m.max_players || 2)
+      && m.created_at && Date.now() - new Date(m.created_at).getTime() >= MATCH_TIMEOUT_MS;
     if (!isParticipant || !stale) continue;
     try {
       const { data: swept, error: sweepError } = await supabaseClient.rpc('rpc_sweep_match', { p_match_id: m.id });
