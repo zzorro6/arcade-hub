@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf8');
+const adminSource = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
 const sql = fs.readFileSync(path.join(__dirname, 'reveal-claims.sql'), 'utf8');
 const moneySql = fs.readFileSync(path.join(__dirname, 'money-hardening.sql'), 'utf8');
 const helper = source.slice(source.indexOf('async function requestMatchReveal('), source.indexOf('async function loadLeaderboardForGame('));
@@ -212,6 +213,16 @@ test('money hardening migration locks balances, entries, races, reveals, and wit
   assert.match(moneySql, /KYC approval is required before withdrawing/);
   assert.match(moneySql, /Only payment webhooks or admins can credit deposits/);
   assert.match(moneySql, /GRANT EXECUTE ON FUNCTION public\.rpc_credit_deposit\(uuid,numeric,text,text\) TO service_role/);
+});
+
+test('admin panel includes mobile waiting-game monitoring', () => {
+  const script = adminSource.match(/<script>([\s\S]*)<\/script>/)?.[1] || '';
+  new vm.Script(script);
+  assert.match(adminSource, /showTab\('waiting'\)/);
+  assert.match(adminSource, /fetchWaitingGames/);
+  assert.match(adminSource, /data-wait-since/);
+  assert.match(adminSource, /@media \(max-width: 820px\)/);
+  assert.match(adminSource, /table-scroll/);
 });
 
 test('migration contains server-side authorization and transaction guards', () => {

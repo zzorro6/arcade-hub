@@ -252,6 +252,76 @@
       border-radius: 2px 2px 0 0;
       min-width: 4px;
     }
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 12px;
+    }
+    .table-scroll .data-table { min-width: 720px; }
+    .section-heading {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 1rem; margin-bottom: 1rem;
+    }
+    .section-title { color: white; font-size: 1.25rem; font-weight: 800; }
+    .section-subtitle { color: #94a3b8; font-size: 0.85rem; margin-top: 0.25rem; }
+    .waiting-summary {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .waiting-summary > div {
+      padding: 1rem; border-radius: 16px; text-align: center;
+      background: linear-gradient(145deg, #172338, #101827);
+      border: 1px solid rgba(148,163,184,.14);
+    }
+    .waiting-summary span { display:block; color:white; font-size:1.45rem; font-weight:900; }
+    .waiting-summary small { color:#94a3b8; }
+    .waiting-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:0.8rem; }
+    .waiting-card {
+      border:1px solid rgba(96,165,250,.18); border-radius:18px; padding:1rem;
+      background:linear-gradient(145deg,rgba(30,41,59,.95),rgba(15,23,42,.92));
+      box-shadow:0 12px 34px rgba(0,0,0,.22);
+    }
+    .waiting-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:.75rem; margin-bottom:.8rem; }
+    .waiting-game { color:white; font-weight:800; font-size:1rem; }
+    .waiting-kind { color:#93c5fd; font-size:.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+    .waiting-elapsed {
+      flex:none; padding:.45rem .7rem; border-radius:999px; background:#312e81;
+      color:#c7d2fe; font-weight:900; font-variant-numeric:tabular-nums;
+    }
+    .waiting-meta { display:grid; grid-template-columns:1fr 1fr; gap:.55rem; color:#cbd5e1; font-size:.85rem; }
+    .waiting-meta span { display:block; color:#7c8ba3; font-size:.68rem; text-transform:uppercase; letter-spacing:.07em; }
+    .waiting-id { margin-top:.8rem; color:#64748b; font-family:monospace; font-size:.72rem; overflow:hidden; text-overflow:ellipsis; }
+    @media (max-width: 820px) {
+      .site-header { padding: 0.75rem 1rem; }
+      .admin-container { padding: 1rem 0.75rem 2rem; }
+      .admin-header { flex-direction: column; align-items: stretch; gap: 0.8rem; margin-bottom: 1rem; }
+      .admin-header > div:last-child { display:flex !important; justify-content:space-between; align-items:center; }
+      .admin-title { font-size: 1.35rem; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin-bottom: 1rem; }
+      .stat-card { padding: 0.9rem 0.5rem; border-radius: 16px; }
+      .stat-value { font-size: 1.55rem; }
+      .stat-label { font-size: 0.72rem; }
+      .tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; margin-bottom:1rem; }
+      .tab { min-height:44px; padding:.7rem .55rem; font-size:.78rem; border-radius:14px; }
+      .section-heading { align-items:flex-start; }
+      .section-title { font-size:1.05rem; }
+      .waiting-summary { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; }
+      .waiting-summary > div { padding:.7rem .35rem; }
+      .waiting-summary span { font-size:1.05rem; }
+      .waiting-summary small { font-size:.62rem; }
+      .waiting-grid { grid-template-columns:1fr; }
+      .action-btn { min-height:36px; }
+      .modal { width:94%; padding:1.25rem; }
+    }
+    @media (max-width: 420px) {
+      .admin-container { padding-left:.6rem; padding-right:.6rem; }
+      .stats-grid { gap:.5rem; }
+      .tabs { grid-template-columns:1fr 1fr; gap:.45rem; }
+      .tab { font-size:.72rem; padding:.65rem .4rem; }
+      .section-heading { flex-direction:column; }
+      .waiting-summary { grid-template-columns:1fr; }
+    }
   </style>
 </head>
 <body>
@@ -292,11 +362,16 @@
         <div class="stat-value" id="stat-today">-</div>
         <div class="stat-label">Detections Today</div>
       </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-waiting">-</div>
+        <div class="stat-label">Waiting Games</div>
+      </div>
     </div>
 
     <!-- Tabs -->
     <div class="tabs">
       <button class="tab active" onclick="showTab('operator')">💰 Operator Dashboard</button>
+      <button class="tab" onclick="showTab('waiting')">⏳ Waiting Games</button>
       <button class="tab" onclick="showTab('deposits')">💳 Deposit History</button>
       <button class="tab" onclick="showTab('withdrawals')">🏦 Withdrawal Review</button>
       <button class="tab" onclick="showTab('players')">👥 All Players</button>
@@ -491,6 +566,23 @@
         </table>
       </div>
 
+      <!-- Waiting Games Tab -->
+      <div id="waiting-tab" style="display:none;">
+        <div class="section-heading">
+          <div>
+            <div class="section-title">Open Seats</div>
+            <div class="section-subtitle">Paid games waiting for an opponent. Timers count up from the earliest occupied seat.</div>
+          </div>
+          <button class="action-btn btn-view" onclick="loadWaitingGames()">Refresh</button>
+        </div>
+        <div class="waiting-summary">
+          <div><span id="waiting-count">0</span><small>Waiting games</small></div>
+          <div><span id="waiting-cash">$0.00</span><small>Cash entries at stake</small></div>
+          <div><span id="waiting-oldest">0:00</span><small>Oldest wait</small></div>
+        </div>
+        <div id="waiting-list" class="waiting-grid"></div>
+      </div>
+
       <!-- Deposit History Tab -->
       <div id="deposits-tab" style="display:none;">
         <div style="margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
@@ -625,6 +717,9 @@
     }
 
     let currentTab = 'operator';
+    let waitingTickTimer = null;
+    let waitingRefreshTimer = null;
+    let waitingGamesCache = [];
 
     // Load stats
     async function loadStats() {
@@ -663,6 +758,9 @@
         .select('*', { count: 'exact', head: true })
         .gte('created_at', today.toISOString());
       document.getElementById('stat-today').textContent = todayCount || 0;
+
+      const waiting = await fetchWaitingGames();
+      document.getElementById('stat-waiting').textContent = waiting.rows.length;
     }
 
     // Show tab
@@ -677,10 +775,20 @@
       document.getElementById('players-tab').style.display = tab === 'players' ? 'block' : 'none';
       document.getElementById('spins-tab').style.display = tab === 'spins' ? 'block' : 'none';
       document.getElementById('operator-tab').style.display = tab === 'operator' ? 'block' : 'none';
+      document.getElementById('waiting-tab').style.display = tab === 'waiting' ? 'block' : 'none';
       document.getElementById('deposits-tab').style.display = tab === 'deposits' ? 'block' : 'none';
       document.getElementById('withdrawals-tab').style.display = tab === 'withdrawals' ? 'block' : 'none';
       document.getElementById('filter-bar').style.display = tab === 'cheats' ? 'flex' : 'none';
 
+      clearInterval(waitingTickTimer);
+      clearInterval(waitingRefreshTimer);
+      waitingTickTimer = null;
+      waitingRefreshTimer = null;
+      if (tab === 'waiting') {
+        loadWaitingGames();
+        waitingTickTimer = setInterval(tickWaitingTimers, 1000);
+        waitingRefreshTimer = setInterval(loadWaitingGames, 30000);
+      }
       if (tab === 'cheats') loadCheatLogs();
       if (tab === 'appeals') loadAppeals();
       if (tab === 'bans') loadBans();
@@ -1501,7 +1609,164 @@
       'rolling-rush': 'Rolling Rush',
       'geometry-rush': 'Geometry Rush',
       'color-rush': 'Color Rush',
+      'speed-minesweeper': 'Speed Minesweeper',
+      'pro-golf': 'Pro Golf 3D',
     };
+
+    async function fetchWaitingGames() {
+      const [matchResult, raceResult] = await Promise.all([
+        adminSb.from('matches')
+          .select('id,game_id,currency,cash_entry,wager,status,max_players,player1_id,player2_id,player3_id,player1_score,player2_score,player3_score,player1_started_at,player2_started_at,player3_started_at,created_at')
+          .is('refunded_at', null)
+          .neq('status', 'complete')
+          .or('player2_id.is.null,player3_id.is.null')
+          .order('created_at', { ascending: true })
+          .limit(200),
+        adminSb.from('race_lobbies')
+          .select('id,distance,entry_fee,currency,status,max_players,current_players,created_at')
+          .eq('status', 'waiting')
+          .order('created_at', { ascending: true })
+          .limit(200),
+      ]);
+      if (matchResult.error || raceResult.error) {
+        return { rows: [], error: matchResult.error || raceResult.error };
+      }
+
+      const waitingMatches = (matchResult.data || []).filter(match => {
+        const seats = [match.player1_id, match.player2_id, match.player3_id].filter(Boolean).length;
+        return seats < (match.max_players || 2);
+      });
+      const lobbyIds = (raceResult.data || []).map(lobby => lobby.id);
+      const { data: racePlayers, error: racePlayersError } = lobbyIds.length
+        ? await adminSb.from('race_participants').select('lobby_id,player_id,username,created_at').in('lobby_id', lobbyIds)
+        : { data: [], error: null };
+      if (racePlayersError) return { rows: [], error: racePlayersError };
+
+      const racePlayersByLobby = {};
+      (racePlayers || []).forEach(row => {
+        (racePlayersByLobby[row.lobby_id] ||= []).push(row);
+      });
+      const waitingRaces = (raceResult.data || []).filter(lobby => {
+        const count = (racePlayersByLobby[lobby.id] || []).length || lobby.current_players || 0;
+        return count < (lobby.max_players || 2);
+      });
+
+      const playerIds = new Set();
+      waitingMatches.forEach(match => [match.player1_id, match.player2_id, match.player3_id].filter(Boolean).forEach(id => playerIds.add(id)));
+      Object.values(racePlayersByLobby).flat().forEach(row => row.player_id && playerIds.add(row.player_id));
+      const { data: profiles, error: profilesError } = playerIds.size
+        ? await adminSb.from('profiles').select('id,username').in('id', [...playerIds])
+        : { data: [], error: null };
+      if (profilesError) return { rows: [], error: profilesError };
+      const usernames = Object.fromEntries((profiles || []).map(profile => [profile.id, profile.username || 'Unknown']));
+
+      const rows = [];
+      waitingMatches.forEach(match => {
+        const slots = ['player1', 'player2', 'player3'].filter(slot => match[`${slot}_id`]);
+        const startedAt = slots
+          .map(slot => match[`${slot}_started_at`] || match.created_at)
+          .filter(Boolean)
+          .sort()[0] || match.created_at;
+        const players = slots.map(slot => usernames[match[`${slot}_id`]] || 'Unknown');
+        const cashEntry = Number(match.cash_entry || 0);
+        const coinEntry = Number(match.wager || 0);
+        rows.push({
+          id: match.id,
+          kind: 'Match',
+          game: GAME_TITLES[match.game_id] || match.game_id || 'Unknown game',
+          players,
+          seats: slots.length,
+          maxSeats: match.max_players || 2,
+          entryLabel: match.currency === 'CASH' ? `$${cashEntry.toFixed(2)}` : `${coinEntry.toLocaleString()} coins`,
+          cashAtStake: match.currency === 'CASH' ? cashEntry * slots.length : 0,
+          startedAt,
+          status: String(match.status || '').startsWith('fin:') ? 'Score submitted · waiting' : 'Waiting for opponent',
+          detail: `${slots.filter(slot => match[`${slot}_score`] !== null && match[`${slot}_score`] !== undefined).length} score(s) recorded`,
+        });
+      });
+      waitingRaces.forEach(lobby => {
+        const racers = racePlayersByLobby[lobby.id] || [];
+        const seats = racers.length || lobby.current_players || 0;
+        const entry = Number(lobby.entry_fee || 0);
+        rows.push({
+          id: lobby.id,
+          kind: 'Speed Dash race',
+          game: 'Speed Dash',
+          players: racers.map(racer => usernames[racer.player_id] || racer.username || 'Unknown'),
+          seats,
+          maxSeats: lobby.max_players || 2,
+          entryLabel: lobby.currency === 'CASH' ? `$${entry.toFixed(2)}` : `${entry.toLocaleString()} coins`,
+          cashAtStake: lobby.currency === 'CASH' ? entry * seats : 0,
+          startedAt: racers.map(racer => racer.created_at).filter(Boolean).sort()[0] || lobby.created_at,
+          status: 'Waiting for racers',
+          detail: `${lobby.distance || '-'}m race`,
+        });
+      });
+      rows.sort((a, b) => new Date(a.startedAt || 0) - new Date(b.startedAt || 0));
+      return { rows, error: null };
+    }
+
+    function formatElapsed(startedAt) {
+      const seconds = Math.max(0, Math.floor((Date.now() - new Date(startedAt || Date.now()).getTime()) / 1000));
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const rest = seconds % 60;
+      return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}` : `${minutes}:${String(rest).padStart(2, '0')}`;
+    }
+
+    function tickWaitingTimers() {
+      document.querySelectorAll('[data-wait-since]').forEach(el => {
+        el.textContent = formatElapsed(el.dataset.waitSince);
+      });
+      const oldest = waitingGamesCache[0]?.startedAt;
+      const oldestEl = document.getElementById('waiting-oldest');
+      if (oldestEl) oldestEl.textContent = oldest ? formatElapsed(oldest) : '0:00';
+    }
+
+    function renderWaitingGames() {
+      const list = document.getElementById('waiting-list');
+      const countEl = document.getElementById('waiting-count');
+      const cashEl = document.getElementById('waiting-cash');
+      if (!list || !countEl || !cashEl) return;
+      countEl.textContent = waitingGamesCache.length;
+      cashEl.textContent = `$${waitingGamesCache.reduce((sum, row) => sum + row.cashAtStake, 0).toFixed(2)}`;
+      if (!waitingGamesCache.length) {
+        list.innerHTML = '<div class="empty-state waiting-card">No games are waiting for opponents.</div>';
+        tickWaitingTimers();
+        return;
+      }
+      list.innerHTML = waitingGamesCache.map(row => `
+        <article class="waiting-card">
+          <div class="waiting-card-head">
+            <div>
+              <div class="waiting-kind">${escapeHtml(row.kind)} · ${escapeHtml(row.status)}</div>
+              <div class="waiting-game">${escapeHtml(row.game)}</div>
+            </div>
+            <div class="waiting-elapsed" data-wait-since="${escapeHtml(row.startedAt || '')}">${formatElapsed(row.startedAt)}</div>
+          </div>
+          <div class="waiting-meta">
+            <div><span>Entry</span>${escapeHtml(row.entryLabel)}</div>
+            <div><span>Seats</span>${row.seats}/${row.maxSeats}</div>
+            <div><span>Player</span>${escapeHtml(row.players.join(', ') || 'Unknown')}</div>
+            <div><span>Details</span>${escapeHtml(row.detail)}</div>
+          </div>
+          <div class="waiting-id">${escapeHtml(row.id)}</div>
+        </article>`).join('');
+      tickWaitingTimers();
+    }
+
+    async function loadWaitingGames() {
+      const list = document.getElementById('waiting-list');
+      if (list && !waitingGamesCache.length) list.innerHTML = '<div class="empty-state waiting-card">Loading waiting games…</div>';
+      const result = await fetchWaitingGames();
+      if (result.error) {
+        if (list) list.innerHTML = `<div class="empty-state waiting-card">${escapeHtml(result.error.message || 'Unable to load waiting games')}</div>`;
+        return;
+      }
+      waitingGamesCache = result.rows;
+      renderWaitingGames();
+      document.getElementById('stat-waiting').textContent = waitingGamesCache.length;
+    }
 
     // Operator dashboard time filter state
     let operatorFilter = 'all';
@@ -1979,6 +2244,13 @@
     function escapeHtml(value) {
       return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
     }
+
+    document.querySelectorAll('.data-table').forEach(table => {
+      const wrap = document.createElement('div');
+      wrap.className = 'table-scroll';
+      table.parentNode.insertBefore(wrap, table);
+      wrap.appendChild(table);
+    });
 
     // Init - check admin access first
     async function init() {
