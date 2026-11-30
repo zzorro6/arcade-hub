@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
+const styles = fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf8');
 const sql = fs.readFileSync(path.join(__dirname, 'reveal-claims.sql'), 'utf8');
 const moneySql = fs.readFileSync(path.join(__dirname, 'money-hardening.sql'), 'utf8');
 const helper = source.slice(source.indexOf('async function requestMatchReveal('), source.indexOf('async function loadLeaderboardForGame('));
@@ -152,6 +153,7 @@ test('paid golf shows a ten-minute timer and submits the latest score on expiry'
   assert.match(moneySql, /_match_deadlines_expired/);
   assert.match(source, /Do not close or refresh during the match/);
   assert.match(source, /showPlayConfirmation/);
+  assert.match(styles, /:not\(\.play-confirm\)/);
   assert.doesNotMatch(source, /\bconfirm\(/);
 });
 

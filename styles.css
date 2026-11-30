@@ -98,7 +98,7 @@ body.immersive-play #game-shell {
   width: 100%; max-width: none; height: 100dvh; border: 0; border-radius: 0;
   background: #060c16; overflow: hidden;
 }
-body.immersive-play #game-shell > :not(#game-root):not(#play-toolbar):not(#play-warning) { display: none !important; }
+body.immersive-play #game-shell > :not(#game-root):not(#play-toolbar):not(#play-warning):not(.play-confirm) { display: none !important; }
 #play-toolbar { display: none; }
 body.immersive-play #play-toolbar {
   display: flex; position: absolute; inset: 0 0 auto;
