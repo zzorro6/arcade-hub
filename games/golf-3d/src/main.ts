@@ -32,6 +32,7 @@ function parForSeed(): number {
 }
 function loadRoundHole(): void {
   if (loading || roundEnded) return;
+  hud.start.hidden = true;
   playLevel(async () => generateLevel(seedForHole(roundSeed, 0), parForSeed()));
 }
 const shotGains: { label: string; pts: number }[] = [];
@@ -1252,11 +1253,8 @@ function frame(now: number): void {
 
 fillLevelList();
 hud.officialLevels.replaceChildren();
-const teeOff = document.createElement('button');
-teeOff.textContent = 'Tee off · play your hole';
-teeOff.onclick = loadRoundHole;
-hud.officialLevels.appendChild(teeOff);
 for (const id of ['open-file', 'editor-start', 'menu', 'result-menu']) $(id).hidden = true;
+loadRoundHole();
 const controls = document.createElement('div');
 controls.id = 'arcade-controls';
 for (const [index, club] of CLUBS.entries()) {

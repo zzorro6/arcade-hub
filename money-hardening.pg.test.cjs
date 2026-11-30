@@ -79,10 +79,15 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     VALUES
       ('30000000-0000-4000-8000-000000000001','${winner}','winner',1),
       ('30000000-0000-4000-8000-000000000002','${loser}','loser',1);
+    INSERT INTO public.matches(id,game_id,status,player1_id,player2_id,max_players,currency,wager,created_at)
+    VALUES('52000000-0000-4000-8000-000000000001','pro-golf','active','${winner}','${loser}',2,'CASH',1,now()-interval '1 hour');
   `);
   await db.exec(revealSql);
   await db.exec(moneySql);
   await db.exec(moneySql);
+  const [backfilled] = await query('SELECT player1_started_at, player2_started_at FROM public.matches WHERE id=$1', ['52000000-0000-4000-8000-000000000001']);
+  assert.ok(backfilled.player1_started_at);
+  assert.ok(backfilled.player2_started_at);
 
   const as = async (user, role, fn) => {
     await db.exec('RESET ROLE');
@@ -169,6 +174,26 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal(Number(claim.result.payout_amount), 170);
     assert.equal((await balance(winner)).coins, 2070);
     assert.equal((await balance(house)).coins, 30);
+  });
+
+  await t.test('each occupied seat gets its own ten-minute deadline', async () => {
+    const matchId = '51000000-0000-4000-8000-000000000001';
+    await query(`INSERT INTO public.matches(
+      id,game_id,status,player1_id,player2_id,player1_score,max_players,currency,wager,created_at,player1_started_at,player2_started_at
+    ) VALUES($1,'pro-golf','fin:player1',$2,$3,500,2,'CASH',1,now()-interval '30 minutes',now()-interval '20 minutes',now())`, [matchId, winner, loser]);
+
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_sweep_match($1)', [matchId]));
+    let [match] = await query('SELECT status,winner_id FROM public.matches WHERE id=$1', [matchId]);
+    assert.equal(match.status, 'fin:player1');
+    assert.equal(match.winner_id, null);
+
+    await query("SELECT set_config('arcade.allow_match_write','on',false)");
+    await query("UPDATE public.matches SET player2_started_at=now()-interval '11 minutes' WHERE id=$1", [matchId]);
+    await query("SELECT set_config('arcade.allow_match_write','off',false)");
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_sweep_match($1)', [matchId]));
+    [match] = await query('SELECT status,winner_id FROM public.matches WHERE id=$1', [matchId]);
+    assert.equal(match.status, 'complete');
+    assert.equal(match.winner_id, winner);
   });
 
   await t.test('a second player can join after the first score is submitted', async () => {

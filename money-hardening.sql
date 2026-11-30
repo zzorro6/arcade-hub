@@ -173,6 +173,14 @@ CREATE TRIGGER matches_guard_money
   FOR EACH ROW EXECUTE FUNCTION public._guard_match_money();
 
 ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS refunded_at timestamptz;
+ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS player1_started_at timestamptz DEFAULT now();
+ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS player2_started_at timestamptz DEFAULT now();
+ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS player3_started_at timestamptz DEFAULT now();
+SELECT set_config('arcade.allow_match_write', 'on', true);
+UPDATE public.matches SET
+  player1_started_at = COALESCE(player1_started_at, created_at, now()),
+  player2_started_at = COALESCE(player2_started_at, created_at, now()),
+  player3_started_at = COALESCE(player3_started_at, created_at, now());
 
 CREATE OR REPLACE FUNCTION public._match_refund_all(p_match_id uuid)
 RETURNS void
@@ -232,6 +240,20 @@ END;
 $function$;
 REVOKE EXECUTE ON FUNCTION public._match_top_winner(public.matches) FROM PUBLIC, anon, authenticated;
 
+CREATE OR REPLACE FUNCTION public._match_deadlines_expired(p_match public.matches)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog, public, pg_temp
+AS $function$
+BEGIN
+  RETURN (p_match.player1_id IS NULL OR COALESCE(p_match.player1_started_at, p_match.created_at, '-infinity'::timestamptz) <= now() - interval '10 minutes')
+     AND (p_match.player2_id IS NULL OR COALESCE(p_match.player2_started_at, p_match.created_at, '-infinity'::timestamptz) <= now() - interval '10 minutes')
+     AND (p_match.player3_id IS NULL OR COALESCE(p_match.player3_started_at, p_match.created_at, '-infinity'::timestamptz) <= now() - interval '10 minutes');
+END;
+$function$;
+REVOKE EXECUTE ON FUNCTION public._match_deadlines_expired(public.matches) FROM PUBLIC, anon, authenticated;
+
 -- Atomic coin match entry. This replaces client-side match insert/join/deduction.
 CREATE OR REPLACE FUNCTION public.rpc_join_coin_match(
   p_game_id text,
@@ -273,6 +295,7 @@ BEGIN
       jsonb_build_object('game_id', p_game_id));
     IF v_slot = 'player2' THEN
       UPDATE public.matches SET player2_id = v_user,
+        player2_started_at = now(),
         status = CASE
           WHEN p_max_players = 2 OR v_match.player3_id IS NOT NULL
             THEN CASE WHEN status LIKE 'fin:%' THEN status ELSE 'in_progress' END
@@ -281,6 +304,7 @@ BEGIN
       WHERE id = v_match.id;
     ELSE
       UPDATE public.matches SET player3_id = v_user,
+        player3_started_at = now(),
         status = CASE WHEN status LIKE 'fin:%' THEN status ELSE 'in_progress' END
       WHERE id = v_match.id;
     END IF;
@@ -334,6 +358,7 @@ BEGIN
     PERFORM public._account_apply_delta(v_user, 'CASH', -p_entry, 'match_entry', 'match', v_match.id::text,
       jsonb_build_object('game_id', p_game_id));
     UPDATE public.matches SET player2_id = v_user,
+      player2_started_at = now(),
       status = CASE WHEN status LIKE 'fin:%' THEN status ELSE 'in_progress' END
     WHERE id = v_match.id;
   ELSE
@@ -412,7 +437,7 @@ BEGIN
   v_participants := (v_match.player1_id IS NOT NULL)::int + (v_match.player2_id IS NOT NULL)::int + (v_match.player3_id IS NOT NULL)::int;
   v_all_joined := v_participants >= COALESCE(v_match.max_players,2);
   v_all_finished := v_all_joined AND (SELECT bool_and(slot = ANY(v_fins)) FROM unnest(v_required) slot);
-  v_timed_out := v_match.created_at IS NULL OR v_match.created_at <= now() - interval '10 minutes';
+  v_timed_out := public._match_deadlines_expired(v_match);
 
   IF v_all_finished OR (v_timed_out AND v_all_joined AND v_match.status <> 'complete') THEN
     v_winner := public._match_top_winner(v_match);
@@ -448,7 +473,7 @@ BEGIN
   v_participants := (v_match.player1_id IS NOT NULL)::int + (v_match.player2_id IS NOT NULL)::int + (v_match.player3_id IS NOT NULL)::int;
   IF v_match.status <> 'complete'
      AND v_participants >= COALESCE(v_match.max_players, 2)
-     AND (v_match.created_at IS NULL OR v_match.created_at <= now() - interval '10 minutes') THEN
+     AND public._match_deadlines_expired(v_match) THEN
     v_winner := public._match_top_winner(v_match);
     UPDATE public.matches SET status = 'complete', winner_id = v_winner WHERE id = p_match_id;
   END IF;

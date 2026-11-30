@@ -97,6 +97,7 @@ function watchHarness(latest) {
     supabaseClient: { from: () => ({ select: () => ({ in: async () => { reads++; return { data: latest }; } }) }) },
     loadAndRenderWagers: async () => { refreshes++; },
   });
+  vm.runInContext(source.slice(source.indexOf('function matchPlayerStartedAt('), source.indexOf('// Cash tournament entry amounts')), context);
   vm.runInContext(source.slice(source.indexOf("let hubPanel = 'games';"), source.indexOf('function syncHubPanel()')), context);
   vm.runInContext("hubPanel = 'results';", context);
   return { context, container, callbacks, reads: () => reads, refreshes: () => refreshes };
@@ -145,6 +146,10 @@ test('paid golf shows a ten-minute timer and submits the latest score on expiry'
   assert.match(source, /MATCH_TIMEOUT_MS - Date\.now\(\)/);
   assert.match(source, /submitMatchScore\(proGolfState\.matchId, proGolfState\.playerSlot, score, true\)/);
   assert.match(source, /play-timer/);
+  assert.match(source, /matchPlayerStartedAt\(match, slot\)/);
+  assert.match(moneySql, /player1_started_at timestamptz/);
+  assert.match(moneySql, /player2_started_at = now\(\)/);
+  assert.match(moneySql, /_match_deadlines_expired/);
   assert.match(source, /Do not close or refresh during the match/);
 });
 

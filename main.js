@@ -961,7 +961,20 @@ const WAGER_AMOUNTS = [50, 100, 500, 1000];
 let currentWagerIndex = 1; // start at 100 coins
 const WAGER_COOLDOWN_MS = 10_000; // 10 seconds between wagers per game
 const lastWagerAtByGame = {}; // { [gameId]: timestamp }
-const MATCH_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes: unresolved matches are auto-completed and refunded (TODO: add admin-dashboard "request refund" option for pending matches)
+const MATCH_TIMEOUT_MS = 10 * 60 * 1000; // Each occupied seat gets 10 minutes from its own entry time.
+
+function matchPlayerStartedAt(match, slot) {
+  return match?.[`${slot}_started_at`] || match?.created_at || null;
+}
+
+function matchDeadlinesExpired(match) {
+  if (!match) return false;
+  return ['player1', 'player2', 'player3'].every((slot) => {
+    if (!match[`${slot}_id`]) return true;
+    const startedAt = matchPlayerStartedAt(match, slot);
+    return !startedAt || new Date(startedAt).getTime() + MATCH_TIMEOUT_MS <= Date.now();
+  });
+}
 
 // Cash tournament entry amounts (real money)
 const CASH_ENTRY_AMOUNTS = [0.5, 1, 2, 5, 10, 20];
@@ -1654,7 +1667,7 @@ function startResultsWatch(matches, container) {
       const timedOut = matches.some((match) => {
         const seats = [match.player1_id, match.player2_id, match.player3_id].filter(Boolean).length;
         return match.status !== 'complete' && seats >= (match.max_players || 2)
-          && Date.now() - new Date(match.created_at).getTime() >= MATCH_TIMEOUT_MS;
+          && matchDeadlinesExpired(match);
       });
       if (snapshot(latest || []) !== initial || timedOut) {
         await loadAndRenderWagers();
@@ -1966,10 +1979,10 @@ async function submitTimedOutProGolf() {
 
 function updateProGolfPlayTimer(timerEl) {
   if (!timerEl) return;
-  const active = currentGameId === 'pro-golf' && proGolfState?.inWager && proGolfState.matchCreatedAt;
+  const active = currentGameId === 'pro-golf' && proGolfState?.inWager && proGolfState.matchStartedAt;
   timerEl.hidden = !active;
   if (!active) return;
-  const remaining = new Date(proGolfState.matchCreatedAt).getTime() + MATCH_TIMEOUT_MS - Date.now();
+  const remaining = new Date(proGolfState.matchStartedAt).getTime() + MATCH_TIMEOUT_MS - Date.now();
   timerEl.textContent = remaining > 0 ? `Time ${formatMatchClock(remaining)}` : 'Time expired';
   timerEl.classList.toggle('play-timer-expired', remaining <= 30000);
   if (remaining <= 0) void submitTimedOutProGolf();
@@ -3640,7 +3653,7 @@ async function handleProGolfWagerClick() {
     proGolfState.playerSlot = slot;
     proGolfState.gameOverReported = false;
     proGolfState.cashEntry = cashEntry;
-    proGolfState.matchCreatedAt = match.created_at || new Date().toISOString();
+    proGolfState.matchStartedAt = matchPlayerStartedAt(match, slot) || new Date().toISOString();
     proGolfState.provablyFairId = match.provablyFairId || null;
     proGolfState.serverSeedHash = match.serverSeedHash || null;
     proGolfState.serverSeed = match.serverSeed || null;
@@ -3734,7 +3747,7 @@ async function handleProGolfGameOver(score) {
     proGolfState.matchId = null;
     proGolfState.playerSlot = null;
     proGolfState.cashEntry = null;
-    proGolfState.matchCreatedAt = null;
+    proGolfState.matchStartedAt = null;
 
     const btn = document.getElementById("pro-golf-wager");
     if (btn) {
@@ -4926,7 +4939,7 @@ async function loadAndRenderWagers() {
   const { data, error } = await supabaseClient
     .from("matches")
     .select(
-      "id, game_id, wager, cash_entry, currency, status, winner_id, player1_id, player2_id, player3_id, max_players, player1_score, player2_score, player3_score, created_at, settled_at, refunded_at"
+      "id, game_id, wager, cash_entry, currency, status, winner_id, player1_id, player2_id, player3_id, max_players, player1_score, player2_score, player3_score, player1_started_at, player2_started_at, player3_started_at, created_at, settled_at, refunded_at"
     )
     // Only show matches this user participated in
     .or(`player1_id.eq.${currentUser.id},player2_id.eq.${currentUser.id},player3_id.eq.${currentUser.id}`)
