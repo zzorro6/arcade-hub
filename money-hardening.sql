@@ -1094,6 +1094,57 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.rpc_admin_cancel_match(p_match_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp
+AS $function$
+DECLARE
+  v_match public.matches%ROWTYPE;
+  v_players integer;
+  v_entry numeric;
+BEGIN
+  IF NOT public.is_admin() THEN RAISE EXCEPTION 'Admin access required' USING ERRCODE='42501'; END IF;
+  SELECT * INTO v_match FROM public.matches WHERE id=p_match_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Match not found'; END IF;
+  IF v_match.status = 'complete' OR v_match.refunded_at IS NOT NULL THEN RAISE EXCEPTION 'Match is already closed'; END IF;
+  v_players := (v_match.player1_id IS NOT NULL)::int + (v_match.player2_id IS NOT NULL)::int + (v_match.player3_id IS NOT NULL)::int;
+  v_entry := CASE WHEN v_match.currency='CASH' THEN COALESCE(v_match.cash_entry,0) ELSE COALESCE(v_match.wager,0) END;
+  PERFORM public._match_refund_all(p_match_id);
+  PERFORM set_config('arcade.allow_match_write','on',true);
+  UPDATE public.matches SET status='cancelled', winner_id=NULL, refunded_at=COALESCE(refunded_at,now()) WHERE id=p_match_id;
+  RETURN jsonb_build_object('cancelled',true,'refunded_players',v_players,'refunded_amount',v_entry*v_players,'currency',v_match.currency);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rpc_admin_cancel_race_lobby(p_lobby_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp
+AS $function$
+DECLARE
+  v_lobby public.race_lobbies%ROWTYPE;
+  v_part public.race_participants%ROWTYPE;
+  v_refunded integer := 0;
+BEGIN
+  IF NOT public.is_admin() THEN RAISE EXCEPTION 'Admin access required' USING ERRCODE='42501'; END IF;
+  SELECT * INTO v_lobby FROM public.race_lobbies WHERE id=p_lobby_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Race lobby not found'; END IF;
+  IF v_lobby.status <> 'waiting' THEN RAISE EXCEPTION 'Only waiting races can be cancelled'; END IF;
+  FOR v_part IN SELECT * FROM public.race_participants WHERE lobby_id=p_lobby_id FOR UPDATE LOOP
+    IF v_part.entry_paid THEN
+      PERFORM public._account_apply_delta(
+        v_part.player_id,v_lobby.currency,v_lobby.entry_fee,'race_admin_refund','race',
+        v_lobby.id::text || ':' || v_part.player_id::text,
+        jsonb_build_object('reason','admin_cancelled_waiting_race')
+      );
+      v_refunded := v_refunded + 1;
+    END IF;
+  END LOOP;
+  DELETE FROM public.race_participants WHERE lobby_id=p_lobby_id;
+  UPDATE public.race_lobbies SET status='cancelled',current_players=0,finished_at=COALESCE(finished_at,now()) WHERE id=p_lobby_id;
+  RETURN jsonb_build_object('cancelled',true,'refunded_players',v_refunded,'refunded_amount',COALESCE(v_lobby.entry_fee,0)*v_refunded,'currency',v_lobby.currency);
+END;
+$function$;
+
 -- Browser roles may read only permitted game/payment history and can no longer mutate money state.
 ALTER TABLE public.matches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.race_lobbies ENABLE ROW LEVEL SECURITY;
@@ -1189,6 +1240,8 @@ REVOKE EXECUTE ON FUNCTION public.rpc_request_withdrawal(numeric,text) FROM PUBL
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_withdrawals() FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_review_withdrawal(uuid,text,text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_adjust_balance(uuid,text,numeric,text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.rpc_admin_cancel_match(uuid) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.rpc_admin_cancel_race_lobby(uuid) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.rpc_join_coin_match(text,bigint,integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_join_cash_match(text,numeric) TO authenticated;
@@ -1208,6 +1261,8 @@ GRANT EXECUTE ON FUNCTION public.rpc_request_withdrawal(numeric,text) TO authent
 GRANT EXECUTE ON FUNCTION public.rpc_admin_withdrawals() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_review_withdrawal(uuid,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_adjust_balance(uuid,text,numeric,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_admin_cancel_match(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_admin_cancel_race_lobby(uuid) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

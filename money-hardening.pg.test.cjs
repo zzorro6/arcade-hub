@@ -196,6 +196,30 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal(match.winner_id, winner);
   });
 
+  await t.test('admin can refund an occupied waiting match and remove an empty race lobby', async () => {
+    const matchId = '53000000-0000-4000-8000-000000000001';
+    const lobbyId = '53000000-0000-4000-8000-000000000002';
+    await query(`INSERT INTO public.matches(id,game_id,status,player1_id,max_players,currency,cash_entry,created_at)
+      VALUES($1,'pro-golf','open',$2,2,'CASH',1,now())`, [matchId, winner]);
+    const before = await balance(winner);
+    const [matchResult] = await as(admin, 'authenticated', () => query('SELECT public.rpc_admin_cancel_match($1) AS result', [matchId]));
+    assert.equal(matchResult.result.cancelled, true);
+    assert.equal(matchResult.result.refunded_players, 1);
+    const [cancelledMatch] = await query('SELECT status,refunded_at FROM public.matches WHERE id=$1', [matchId]);
+    assert.equal(cancelledMatch.status, 'cancelled');
+    assert.ok(cancelledMatch.refunded_at);
+    assert.equal((await balance(winner)).cash, before.cash + 1);
+
+    await query(`INSERT INTO public.race_lobbies(id,distance,entry_fee,currency,status,max_players,current_players)
+      VALUES($1,200,1,'CASH','waiting',2,0)`, [lobbyId]);
+    const [raceResult] = await as(admin, 'authenticated', () => query('SELECT public.rpc_admin_cancel_race_lobby($1) AS result', [lobbyId]));
+    assert.equal(raceResult.result.cancelled, true);
+    assert.equal(raceResult.result.refunded_players, 0);
+    const [cancelledLobby] = await query('SELECT status,current_players FROM public.race_lobbies WHERE id=$1', [lobbyId]);
+    assert.equal(cancelledLobby.status, 'cancelled');
+    assert.equal(cancelledLobby.current_players, 0);
+  });
+
   await t.test('a second player can join after the first score is submitted', async () => {
     const [firstJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('pro-golf',1) AS result"));
     const matchId = firstJoin.result.id;

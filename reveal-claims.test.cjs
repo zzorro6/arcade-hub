@@ -140,7 +140,10 @@ test('unfilled matches stay pending and completed ties require review instead of
   assert.match(source, /Needs review/);
   assert.match(source, /Pending opponent/);
   assert.match(moneySql, /status LIKE 'fin:%'/);
-  assert.doesNotMatch(moneySql, /PERFORM public\._match_refund_all\(p_match_id\)/);
+  const submitBlock = moneySql.slice(moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_submit_match_score'), moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_sweep_match'));
+  const sweepBlock = moneySql.slice(moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_sweep_match'), moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_reveal_match'));
+  assert.doesNotMatch(submitBlock, /_match_refund_all/);
+  assert.doesNotMatch(sweepBlock, /_match_refund_all/);
 });
 
 test('paid golf shows a ten-minute timer and submits the latest score on expiry', () => {
@@ -221,6 +224,10 @@ test('admin panel includes mobile waiting-game monitoring', () => {
   assert.match(adminSource, /showTab\('waiting'\)/);
   assert.match(adminSource, /fetchWaitingGames/);
   assert.match(adminSource, /data-wait-since/);
+  assert.match(adminSource, /rpc_admin_cancel_match/);
+  assert.match(adminSource, /rpc_admin_cancel_race_lobby/);
+  assert.match(moneySql, /CREATE OR REPLACE FUNCTION public\.rpc_admin_cancel_match/);
+  assert.match(moneySql, /GRANT EXECUTE ON FUNCTION public\.rpc_admin_cancel_match\(uuid\) TO authenticated/);
   assert.match(adminSource, /@media \(max-width: 820px\)/);
   assert.match(adminSource, /table-scroll/);
 });
