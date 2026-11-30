@@ -461,7 +461,7 @@ DECLARE
   v_house uuid := '1a2b3c4d-5e6f-7081-9203-4b5c6d7e8f90';
   v_count integer;
   v_entry numeric; v_total numeric; v_fee numeric; v_prize numeric;
-  v_winner_score numeric; v_paid boolean := false;
+  v_existing_payout numeric; v_winner_score numeric; v_paid boolean := false;
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION 'Sign in to reveal a result' USING ERRCODE='42501'; END IF;
   SELECT * INTO v_match FROM public.matches WHERE id = p_match_id FOR UPDATE;
@@ -490,30 +490,45 @@ BEGIN
   v_fee := CASE WHEN v_match.currency = 'CASH' THEN round(v_total * 0.15,2) ELSE round(v_total * 0.15) END;
   v_prize := v_total - v_fee;
   IF v_match.settled_at IS NULL THEN
-    SELECT score INTO v_winner_score FROM (VALUES
-      (v_match.player1_id, v_match.player1_score),(v_match.player2_id, v_match.player2_score),(v_match.player3_id, v_match.player3_score)
-    ) players(id, score) WHERE id = v_match.winner_id;
-    IF v_winner_score IS NULL OR v_winner_score < 0 THEN RAISE EXCEPTION 'Winner has no valid score'; END IF;
-    IF EXISTS (SELECT 1 FROM (VALUES
-      (v_match.player1_id, v_match.player1_score),(v_match.player2_id, v_match.player2_score),(v_match.player3_id, v_match.player3_score)
-    ) players(id, score) WHERE id IS NOT NULL AND id <> v_match.winner_id AND score >= v_winner_score) THEN
-      RAISE EXCEPTION 'Winner does not have the highest score';
+    SELECT payout_amount INTO v_existing_payout
+    FROM public.fees_ledger
+    WHERE match_id = p_match_id AND winner_id = v_user
+    ORDER BY created_at DESC LIMIT 1;
+
+    IF v_existing_payout IS NOT NULL THEN
+      -- Older paid matches may have a ledger row but no settled_at because the
+      -- column was added later. Preserve the receipt without paying again.
+      v_prize := v_existing_payout;
+      PERFORM set_config('arcade.allow_match_write', 'on', true);
+      UPDATE public.matches SET settled_at = now() WHERE id = p_match_id;
+    ELSE
+      IF EXISTS (SELECT 1 FROM public.fees_ledger WHERE match_id = p_match_id) THEN
+        RAISE EXCEPTION 'Payment history needs review before claiming';
+      END IF;
+      SELECT score INTO v_winner_score FROM (VALUES
+        (v_match.player1_id, v_match.player1_score),(v_match.player2_id, v_match.player2_score),(v_match.player3_id, v_match.player3_score)
+      ) players(id, score) WHERE id = v_match.winner_id;
+      IF v_winner_score IS NULL OR v_winner_score < 0 THEN RAISE EXCEPTION 'Winner has no valid score'; END IF;
+      IF EXISTS (SELECT 1 FROM (VALUES
+        (v_match.player1_id, v_match.player1_score),(v_match.player2_id, v_match.player2_score),(v_match.player3_id, v_match.player3_score)
+      ) players(id, score) WHERE id IS NOT NULL AND id <> v_match.winner_id AND score >= v_winner_score) THEN
+        RAISE EXCEPTION 'Winner does not have the highest score';
+      END IF;
+      IF (v_match.player1_score IS NULL OR v_match.player2_score IS NULL OR (v_count=3 AND v_match.player3_score IS NULL))
+         AND (v_match.created_at IS NULL OR v_match.created_at > now() - interval '10 minutes') THEN
+        RAISE EXCEPTION 'Opponent still has time to finish';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = v_house) THEN RAISE EXCEPTION 'Winner or house profile is missing'; END IF;
+      PERFORM public._account_apply_delta(v_user, v_match.currency, v_prize, 'match_prize', 'match', p_match_id::text,
+        jsonb_build_object('game_id', v_match.game_id));
+      PERFORM public._account_apply_delta(v_house, v_match.currency, v_fee, 'match_fee', 'match', p_match_id::text,
+        jsonb_build_object('game_id', v_match.game_id, 'winner_id', v_user));
+      INSERT INTO public.fees_ledger (match_id, game_id, winner_id, total_entry, fee_amount, payout_amount, currency)
+      VALUES (p_match_id, v_match.game_id, v_user, v_total, v_fee, v_prize, v_match.currency);
+      PERFORM set_config('arcade.allow_match_write', 'on', true);
+      UPDATE public.matches SET settled_at = now() WHERE id = p_match_id;
+      v_paid := true;
     END IF;
-    IF (v_match.player1_score IS NULL OR v_match.player2_score IS NULL OR (v_count=3 AND v_match.player3_score IS NULL))
-       AND (v_match.created_at IS NULL OR v_match.created_at > now() - interval '10 minutes') THEN
-      RAISE EXCEPTION 'Opponent still has time to finish';
-    END IF;
-    IF EXISTS (SELECT 1 FROM public.fees_ledger WHERE match_id = p_match_id) THEN RAISE EXCEPTION 'Payment history needs review before claiming'; END IF;
-    IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = v_house) THEN RAISE EXCEPTION 'Winner or house profile is missing'; END IF;
-    PERFORM public._account_apply_delta(v_user, v_match.currency, v_prize, 'match_prize', 'match', p_match_id::text,
-      jsonb_build_object('game_id', v_match.game_id));
-    PERFORM public._account_apply_delta(v_house, v_match.currency, v_fee, 'match_fee', 'match', p_match_id::text,
-      jsonb_build_object('game_id', v_match.game_id, 'winner_id', v_user));
-    INSERT INTO public.fees_ledger (match_id, game_id, winner_id, total_entry, fee_amount, payout_amount, currency)
-    VALUES (p_match_id, v_match.game_id, v_user, v_total, v_fee, v_prize, v_match.currency);
-    PERFORM set_config('arcade.allow_match_write', 'on', true);
-    UPDATE public.matches SET settled_at = now() WHERE id = p_match_id;
-    v_paid := true;
   ELSE
     SELECT payout_amount INTO v_prize FROM public.fees_ledger WHERE match_id = p_match_id AND winner_id = v_user ORDER BY created_at DESC LIMIT 1;
     IF v_prize IS NULL THEN RAISE EXCEPTION 'Previously settled payment needs review'; END IF;
@@ -883,7 +898,7 @@ SET search_path = pg_catalog, public, pg_temp
 AS $function$
 DECLARE
   v_user uuid:=auth.uid(); v_lobby public.race_lobbies%ROWTYPE; v_reveal public.race_reveals%ROWTYPE;
-  v_count integer; v_total numeric; v_fee numeric; v_prize numeric; v_paid boolean:=false;
+  v_count integer; v_total numeric; v_fee numeric; v_prize numeric; v_existing_payout numeric; v_paid boolean:=false;
   v_house uuid:='1a2b3c4d-5e6f-7081-9203-4b5c6d7e8f90';
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION 'Sign in to reveal a result' USING ERRCODE='42501'; END IF;
@@ -907,13 +922,27 @@ BEGIN
   v_fee:=CASE WHEN v_lobby.currency='CASH' THEN round(v_total*.15,2) ELSE round(v_total*.15) END;
   v_prize:=v_total-v_fee;
   IF v_lobby.settled_at IS NULL THEN
-    IF EXISTS(SELECT 1 FROM public.fees_ledger WHERE race_lobby_id=p_lobby_id) THEN RAISE EXCEPTION 'Payment history needs review before claiming'; END IF;
-    PERFORM public._account_apply_delta(v_user,v_lobby.currency,v_prize,'race_prize','race',p_lobby_id::text,'{}'::jsonb);
-    PERFORM public._account_apply_delta(v_house,v_lobby.currency,v_fee,'race_fee','race',p_lobby_id::text,jsonb_build_object('winner_id',v_user));
-    INSERT INTO public.fees_ledger(race_lobby_id,game_id,winner_id,total_entry,fee_amount,payout_amount,currency)
-    VALUES(p_lobby_id,'speed-dash',v_user,v_total,v_fee,v_prize,v_lobby.currency);
-    UPDATE public.race_lobbies SET settled_at=now() WHERE id=p_lobby_id;
-    v_paid:=true;
+    SELECT payout_amount INTO v_existing_payout
+    FROM public.fees_ledger
+    WHERE race_lobby_id=p_lobby_id AND winner_id=v_user
+    ORDER BY created_at DESC LIMIT 1;
+
+    IF v_existing_payout IS NOT NULL THEN
+      -- Historical races can have a ledger row but no settled_at. Show the old
+      -- payout receipt without crediting the winner or house again.
+      v_prize:=v_existing_payout;
+      UPDATE public.race_lobbies SET settled_at=now() WHERE id=p_lobby_id;
+    ELSE
+      IF EXISTS(SELECT 1 FROM public.fees_ledger WHERE race_lobby_id=p_lobby_id) THEN
+        RAISE EXCEPTION 'Payment history needs review before claiming';
+      END IF;
+      PERFORM public._account_apply_delta(v_user,v_lobby.currency,v_prize,'race_prize','race',p_lobby_id::text,'{}'::jsonb);
+      PERFORM public._account_apply_delta(v_house,v_lobby.currency,v_fee,'race_fee','race',p_lobby_id::text,jsonb_build_object('winner_id',v_user));
+      INSERT INTO public.fees_ledger(race_lobby_id,game_id,winner_id,total_entry,fee_amount,payout_amount,currency)
+      VALUES(p_lobby_id,'speed-dash',v_user,v_total,v_fee,v_prize,v_lobby.currency);
+      UPDATE public.race_lobbies SET settled_at=now() WHERE id=p_lobby_id;
+      v_paid:=true;
+    END IF;
   ELSE
     SELECT payout_amount INTO v_prize FROM public.fees_ledger WHERE race_lobby_id=p_lobby_id AND winner_id=v_user ORDER BY created_at DESC LIMIT 1;
     IF v_prize IS NULL THEN RAISE EXCEPTION 'Previously settled payment needs review'; END IF;

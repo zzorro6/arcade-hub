@@ -111,6 +111,30 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal(refund.count, 1);
   });
 
+  await t.test('legacy paid matches and races reveal without paying twice', async () => {
+    const matchId = '40000000-0000-4000-8000-000000000001';
+    const raceId = '40000000-0000-4000-8000-000000000002';
+    await query(`INSERT INTO public.matches(id,game_id,status,player1_id,player2_id,player1_score,player2_score,winner_id,max_players,currency,cash_entry)
+      VALUES($1,'pro-golf','complete',$2,$3,200,100,$2,2,'CASH',1)`, [matchId, winner, loser]);
+    await query(`INSERT INTO public.fees_ledger(match_id,game_id,winner_id,total_entry,fee_amount,payout_amount,currency)
+      VALUES($1,'pro-golf',$2,2,.3,1.7,'CASH')`, [matchId, winner]);
+    await query(`INSERT INTO public.race_lobbies(id,distance,entry_fee,currency,status,winner_id,max_players,current_players)
+      VALUES($1,400,1,'CASH','complete',$2,2,2)`, [raceId, winner]);
+    await query(`INSERT INTO public.race_participants(lobby_id,player_id,username,lane) VALUES
+      ($1,$2,'winner',1),($1,$3,'loser',2)`, [raceId, winner, loser]);
+    await query(`INSERT INTO public.fees_ledger(race_lobby_id,game_id,winner_id,total_entry,fee_amount,payout_amount,currency)
+      VALUES($1,'speed-dash',$2,2,.3,1.7,'CASH')`, [raceId, winner]);
+
+    const before = await balance(winner);
+    const [matchReceipt] = await as(winner, 'authenticated', () => query('SELECT public.rpc_reveal_match($1) AS result', [matchId]));
+    const [raceReceipt] = await as(winner, 'authenticated', () => query('SELECT public.rpc_reveal_race($1) AS result', [raceId]));
+    assert.equal(matchReceipt.result.credited_now, false);
+    assert.equal(raceReceipt.result.credited_now, false);
+    assert.equal(Number(matchReceipt.result.payout_amount), 1.7);
+    assert.equal(Number(raceReceipt.result.payout_amount), 1.7);
+    assert.deepEqual(await balance(winner), before);
+  });
+
   await t.test('coin match entry, score resolution, and reveal are ledger-backed', async () => {
     const [firstJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_coin_match('avoid-germs',100,2) AS result"));
     const matchId = firstJoin.result.match.id;
