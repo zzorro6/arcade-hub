@@ -4203,9 +4203,9 @@ async function handleLogout() {
   render();
 }
 
-async function loadCurrentUser() {
+async function loadCurrentUser(renderUI = true) {
   if (!supabaseClient) {
-    render();
+    if (renderUI) render();
     return;
   }
 
@@ -4215,7 +4215,7 @@ async function loadCurrentUser() {
 
   if (!session?.user) {
     currentUser = null;
-    render();
+    if (renderUI) render();
     return;
   }
 
@@ -4236,7 +4236,7 @@ async function loadCurrentUser() {
   // a full re-render: it tears down and rebuilds the entire game screen,
   // which kicks the browser out of fullscreen and reloads/restarts any
   // embedded game iframe. Just refresh the visible balance text instead.
-  if (currentView === "game" && currentUser) {
+  if (!renderUI || (currentView === "game" && currentUser)) {
     updateBalanceDisplay();
   } else {
     render();
@@ -4862,7 +4862,7 @@ async function loadAndRenderWagers() {
   const { data, error } = await supabaseClient
     .from("matches")
     .select(
-      "id, game_id, wager, cash_entry, currency, status, winner_id, player1_id, player2_id, player1_score, player2_score, created_at, settled_at"
+      "id, game_id, wager, cash_entry, currency, status, winner_id, player1_id, player2_id, player1_score, player2_score, created_at, settled_at, refunded_at"
     )
     // Only show matches this user participated in
     .or(`player1_id.eq.${currentUser.id},player2_id.eq.${currentUser.id}`)
@@ -4942,20 +4942,22 @@ async function loadAndRenderWagers() {
   }
 
   // Ask the server to resolve abandoned matches and apply idempotent refunds.
+  let balanceMayHaveChanged = false;
   for (const m of (data || [])) {
     const isParticipant = [m.player1_id, m.player2_id].includes(currentUser.id);
     const stale = m.status !== 'complete' && m.created_at && Date.now() - new Date(m.created_at).getTime() >= MATCH_TIMEOUT_MS;
-    const needsRefund = m.status === 'complete' && !m.winner_id;
+    const needsRefund = m.status === 'complete' && !m.winner_id && !m.refunded_at;
     if (!isParticipant || (!stale && !needsRefund)) continue;
     try {
       const { data: swept, error: sweepError } = await supabaseClient.rpc('rpc_sweep_match', { p_match_id: m.id });
       if (sweepError) throw sweepError;
       if (swept?.match) Object.assign(m, swept.match);
-      if (m.status === 'complete') await loadCurrentUser();
+      balanceMayHaveChanged = balanceMayHaveChanged || Boolean(m.refunded_at);
     } catch (e) {
       console.error('Failed to resolve or refund match', e);
     }
   }
+  if (balanceMayHaveChanged) await loadCurrentUser(false);
 
   // Load fees_ledger rows for these matches so we can compute net +/- per match.
   // Only for regular matches (not speed dash)

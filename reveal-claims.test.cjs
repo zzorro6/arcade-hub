@@ -130,6 +130,12 @@ test('results watcher stops after navigation or cancellation', async () => {
   }
 });
 
+test('refunded matches are not swept repeatedly and refresh the balance once', () => {
+  assert.match(source, /refunded_at/);
+  assert.match(source, /!m\.winner_id && !m\.refunded_at/);
+  assert.match(source, /balanceMayHaveChanged\) await loadCurrentUser\(false\)/);
+});
+
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {
   const row = { ...pendingMatch(), created_at: new Date(Date.now() - 660000).toISOString() };
   const h = watchHarness([row]);
