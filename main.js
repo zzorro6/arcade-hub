@@ -1988,6 +1988,40 @@ function updateProGolfPlayTimer(timerEl) {
   if (remaining <= 0) void submitTimedOutProGolf();
 }
 
+function showPlayConfirmation({ title, message, confirmText }) {
+  return new Promise((resolve) => {
+    const shell = document.getElementById('game-shell');
+    if (!shell) return resolve(false);
+    const overlay = document.createElement('div');
+    overlay.className = 'play-confirm';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `
+      <div class="play-confirm-card">
+        <div class="play-confirm-kicker">Tournament</div>
+        <h3>${escapeResultText(title)}</h3>
+        <p>${escapeResultText(message)}</p>
+        <div class="play-confirm-actions">
+          <button type="button" class="btn btn-secondary" data-play-cancel>Keep playing</button>
+          <button type="button" class="btn btn-primary" data-play-confirm>${escapeResultText(confirmText)}</button>
+        </div>
+      </div>`;
+    const close = (answer) => {
+      overlay.removeEventListener('keydown', onKey);
+      overlay.remove();
+      resolve(answer);
+    };
+    const onKey = (event) => {
+      if (event.key === 'Escape') close(false);
+    };
+    overlay.addEventListener('keydown', onKey);
+    overlay.querySelector('[data-play-cancel]').addEventListener('click', () => close(false));
+    overlay.querySelector('[data-play-confirm]').addEventListener('click', () => close(true));
+    shell.append(overlay);
+    requestAnimationFrame(() => overlay.querySelector('[data-play-confirm]').focus());
+  });
+}
+
 function unlockGameArea() {
   document.getElementById("game-shell")?.classList.add("game-started");
   const gameFrame = document.querySelector('#game-root iframe');
@@ -2024,12 +2058,23 @@ function unlockGameArea() {
     exit.className = 'btn btn-secondary';
     exit.textContent = 'Forfeit / Exit';
     exit.onclick = async () => {
-      if (!confirm('Are you sure you want to forfeit? Your current score will be submitted. Practice scores are not submitted.')) return;
-      exit.disabled = true;
       const states = { 'pro-golf': proGolfState, 'avoid-germs': germsState, 'night-shift': nightShiftState,
         'geometry-rush': geometryRushState, 'color-rush': colorRushState,
         'speed-minesweeper': speedMinesweeperState, 'flappy-race': flappyState };
       const state = states[currentGameId];
+      const confirmed = await showPlayConfirmation(state?.inWager
+        ? {
+            title: 'Forfeit this match?',
+            message: 'This will end your round and submit your current score. Your opponent can still finish their own timer.',
+            confirmText: 'Forfeit match',
+          }
+        : {
+            title: 'Exit practice?',
+            message: 'Practice scores are not submitted and this round cannot be resumed.',
+            confirmText: 'Exit practice',
+          });
+      if (!confirmed) return;
+      exit.disabled = true;
       try {
         if (currentGameId === 'speed-dash' && speedDashState?.lobbyId && !speedDashState.practice) {
           const { error } = await supabaseClient.rpc('rpc_race_forfeit', { p_lobby_id: speedDashState.lobbyId });

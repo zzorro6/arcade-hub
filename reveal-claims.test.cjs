@@ -151,6 +151,8 @@ test('paid golf shows a ten-minute timer and submits the latest score on expiry'
   assert.match(moneySql, /player2_started_at = now\(\)/);
   assert.match(moneySql, /_match_deadlines_expired/);
   assert.match(source, /Do not close or refresh during the match/);
+  assert.match(source, /showPlayConfirmation/);
+  assert.doesNotMatch(source, /\bconfirm\(/);
 });
 
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {
