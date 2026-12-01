@@ -56,7 +56,10 @@ export function createTouchControls(target: TouchTarget, kicks: boolean, menu = 
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `touch-button ${spec.size}`;
-    button.textContent = !menu && spec.code === 'ArrowUp' ? 'Gas\n↑ Nitro\n↓ Brake' : (!menu && spec.code === 'Space' ? 'Handbrake' : spec.label);
+    if (!menu && spec.code === 'ArrowUp') {
+      button.classList.add('gas');
+      button.innerHTML = '<span class="gesture-zone nitro-zone">↑ Nitro</span><span class="gesture-zone gas-zone">Gas</span><span class="gesture-zone brake-zone">↓ Brake</span>';
+    } else button.textContent = !menu && spec.code === 'Space' ? 'Handbrake' : spec.label;
     button.setAttribute('aria-label', !menu && spec.code === 'ArrowUp' ? 'Gas, swipe up for nitro, swipe down to brake' : spec.label);
     const pointers = new Set<number>();
     const pointerStarts = new Map<number, number>();

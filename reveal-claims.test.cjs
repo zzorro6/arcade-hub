@@ -174,6 +174,9 @@ test('Rainline uses seed-selected maps, live scores, and the shared timed submis
   assert.match(source, /'rainline': rainlineState/);
   assert.match(source, /currentGameId === 'rainline'/);
   assert.match(source, /timeoutMs: RAINLINE_MATCH_TIMEOUT_MS/);
+  assert.match(source, /dataset\.lockedSrc = iframe\.src/);
+  assert.match(source, /dataset\.lockedSrc = gameUrl/);
+  assert.match(source, /gameFrame\.src = lockedSrc/);
 });
 
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {

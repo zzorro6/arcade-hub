@@ -572,10 +572,16 @@ html, body {
 }
 
 .touch-button.big { min-width: 86px; height: 86px; font-size: 22px; }
+.touch-button.gas { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 8px 10px; }
+.gesture-zone { display: block; width: 100%; border-radius: 10px; transition: color var(--spring-snappy-ms) var(--spring-snappy), text-shadow var(--spring-snappy-ms) var(--spring-snappy), background-color var(--spring-snappy-ms) var(--spring-snappy); }
+.nitro-zone, .brake-zone { color: var(--dim); font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.gas-zone { font-size: 20px; }
 .touch-cluster.menu .touch-button { min-width: 0; height: 38px; font-size: 12px; }
 .touch-button.down { transform: scale(0.92); background: rgba(255, 255, 255, 0.22); }
-.touch-button.nitro { background: rgba(98, 228, 255, 0.28); }
-.touch-button.brake { background: rgba(255, 106, 97, 0.28); }
+.touch-button.nitro { background: rgba(98, 228, 255, 0.18); box-shadow: 0 0 22px rgba(98, 228, 255, 0.42), inset 0 0 18px rgba(98, 228, 255, 0.22); }
+.touch-button.nitro .nitro-zone { color: var(--cyan); background: rgba(98, 228, 255, 0.18); text-shadow: 0 0 12px rgba(98, 228, 255, 0.9); }
+.touch-button.brake { background: rgba(255, 106, 97, 0.18); box-shadow: 0 0 22px rgba(255, 106, 97, 0.42), inset 0 0 18px rgba(255, 106, 97, 0.22); }
+.touch-button.brake .brake-zone { color: #ff8a80; background: rgba(255, 106, 97, 0.18); text-shadow: 0 0 12px rgba(255, 106, 97, 0.9); }
 
 @media (pointer: coarse) {
   .touch { display: block; }
@@ -593,7 +599,10 @@ html, body {
   .audio { right: max(10px, env(safe-area-inset-right)); bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 84px); height: 36px; gap: 8px; padding: 0 10px 0 5px; }
   .mute { width: 28px; height: 28px; }
   .volume { width: 72px; }
-  .drift { top: 34vh; }
+  .drift { top: calc(max(10px, env(safe-area-inset-top)) + 76px); left: max(10px, env(safe-area-inset-left)); justify-items: start; transform: none; text-align: left; }
+  .drift.on { transform: none; }
+  .drift .points { font-size: clamp(34px, 7vw, 48px); }
+  .drift .multi { font-size: clamp(16px, 3.5vw, 22px); }
 }
 
 @media (pointer: coarse) and (orientation: portrait) {

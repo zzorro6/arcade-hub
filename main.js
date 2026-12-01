@@ -2052,7 +2052,14 @@ function showPlayConfirmation({ title, message, confirmText }) {
 function unlockGameArea() {
   document.getElementById("game-shell")?.classList.add("game-started");
   const gameFrame = document.querySelector('#game-root iframe');
-  if (gameFrame) gameFrame.parentElement.dataset.gameHost = 'true';
+  if (gameFrame) {
+    gameFrame.parentElement.dataset.gameHost = 'true';
+    if (gameFrame.dataset.lockedSrc) {
+      const lockedSrc = gameFrame.dataset.lockedSrc;
+      delete gameFrame.dataset.lockedSrc;
+      if (gameFrame.src !== lockedSrc) gameFrame.src = lockedSrc;
+    }
+  }
   document.body.classList.add('immersive-play');
   const shell = document.getElementById('game-shell');
   if (!document.fullscreenElement && shell?.requestFullscreen) shell.requestFullscreen().catch(() => {});
@@ -4000,7 +4007,11 @@ async function handleRainlineWagerClick() {
     rainlineState.serverSeed = match.serverSeed || null;
     await loadCurrentUser();
     const iframe = document.getElementById("rainline-iframe");
-    if (iframe) iframe.src = `games/rainline/dist/index.html?arcade=1&v=1&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) {
+      const gameUrl = `games/rainline/dist/index.html?arcade=1&v=1&seed=${encodeURIComponent(match.id)}`;
+      iframe.dataset.lockedSrc = gameUrl;
+      iframe.src = gameUrl;
+    }
     const scoreEl = document.getElementById("rainline-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("rainline-wager-result");
