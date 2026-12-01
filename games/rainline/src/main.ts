@@ -44,6 +44,10 @@ const THUNDER_SECONDS: readonly [number, number] = [22, 55];
 const DRY_WETNESS = 0.12;
 const CAMERA_WALL_MARGIN = 1;
 const PERF_READOUT_SECONDS = 0.5;
+const ARCADE = {
+  qualityLevel: 2,
+  rainStrength: 0,
+} as const;
 const MEME = {
   cheers: ['YEET', 'BONK', 'SEE YA', 'GET DAMMED', 'TIMBER', 'BEAVER KICK'],
   names: { car: 'car', van: 'van', truck: 'truck', bus: 'BUS' },
@@ -207,7 +211,7 @@ async function boot(): Promise<void> {
     setManualLevel(governor, choice === 'auto' ? null : choice);
     applyQuality();
   }
-  chooseQuality(hud.quality);
+  chooseQuality(arcade.embedded ? ARCADE.qualityLevel : hud.quality);
   hud.onQuality(chooseQuality);
 
   audio.setVolume(hud.audio.volume, hud.audio.muted);
@@ -222,8 +226,8 @@ async function boot(): Promise<void> {
   let countdown = 0;
   let countdownShown = 0;
   let seconds = 0;
-  let rainTarget = 1;
-  let rainStrength = 1;
+  let rainTarget = arcade.embedded ? ARCADE.rainStrength : 1;
+  let rainStrength = rainTarget;
   let thunderIn = lerp(THUNDER_SECONDS[0], THUNDER_SECONDS[1], Math.random());
   let lastThrottle = 0;
   let wasBoosting = false;
@@ -319,6 +323,7 @@ async function boot(): Promise<void> {
     window.setTimeout(() => window.location.assign(destination), springSeconds(UI_SPRINGS.smooth) * 1000);
   });
   hud.onHover(() => audio.play('ui-hover', 0.5));
+  await stage.warmup();
   hud.setReady();
   void portalStarted.then(() => portal.ready());
   const capture = captureModeOf(window.location.search);
@@ -620,7 +625,7 @@ async function boot(): Promise<void> {
       kick(Math.random() < 0.5 ? 1 : -1);
     }
     if (controls.consume('KeyG')) cycleQuality();
-    if (controls.consume('KeyT')) {
+    if (!arcade.embedded && controls.consume('KeyT')) {
       rainTarget = rainTarget > 0.5 ? 0 : 1;
       hud.toast(rainTarget > 0.5 ? 'Rain' : 'Clearing up', 'good');
     }

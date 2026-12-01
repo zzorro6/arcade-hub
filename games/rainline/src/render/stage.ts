@@ -49,6 +49,7 @@ export interface Stage {
   setSaturation(saturation: number): void;
   applyTier(tier: QualityTier): void;
   drawnSize(): { width: number; height: number };
+  warmup(): Promise<void>;
   render(deltaSeconds: number): void;
 }
 
@@ -121,6 +122,17 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   applyTier(tier);
   window.addEventListener('resize', resize);
 
+  function renderFrame(deltaSeconds: number): void {
+    camera.updateMatrixWorld();
+    gradeSeconds = (gradeSeconds + deltaSeconds) % GRADE.grainSeedWrapSeconds;
+    setLensUniform(LENS_TIME, gradeSeconds);
+    dropSeconds += deltaSeconds;
+    setLensUniform(LENS_DROP_SECONDS, dropSeconds);
+    renderer.shadowMap.needsUpdate = true;
+    if (tier.reflectionScale > 0) reflection.update(renderer, scene, camera);
+    composer.render(deltaSeconds);
+  }
+
   return {
     renderer,
     scene,
@@ -138,15 +150,10 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     drawnSize() {
       return { width: Math.round(window.innerWidth * pixelRatio), height: Math.round(window.innerHeight * pixelRatio) };
     },
-    render(deltaSeconds) {
-      camera.updateMatrixWorld();
-      gradeSeconds = (gradeSeconds + deltaSeconds) % GRADE.grainSeedWrapSeconds;
-      setLensUniform(LENS_TIME, gradeSeconds);
-      dropSeconds += deltaSeconds;
-      setLensUniform(LENS_DROP_SECONDS, dropSeconds);
-      renderer.shadowMap.needsUpdate = true;
-      if (tier.reflectionScale > 0) reflection.update(renderer, scene, camera);
-      composer.render(deltaSeconds);
+    async warmup() {
+      await renderer.compileAsync(scene, camera);
+      renderFrame(0);
     },
+    render: renderFrame,
   };
 }
