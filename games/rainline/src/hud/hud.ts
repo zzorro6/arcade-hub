@@ -158,6 +158,11 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
   perf.append(perfFps, perfQuality.element, perfSize);
 
   root.append(shade, lobby, lap, score, drift, toast.element, countdown.element, speedo, audio.element, perf, curtain);
+  if (tracks.embedded) {
+    const rotate = make('div', 'rotate');
+    rotate.append(make('div', 'rotate-icon', '⟳'), make('div', 'rotate-title', 'Rotate your phone'), make('div', 'rotate-subtitle', 'Landscape is required to race'));
+    root.append(rotate);
+  }
 
   const totalSpring: SpringState = { x: 0, v: 0 };
   let toastTimer = 0, countdownTimer = 0, textDue = 0;

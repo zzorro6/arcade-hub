@@ -3866,7 +3866,7 @@ function mountRainline() {
           allow="autoplay"
         ></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Drift for 10 minutes on the same seed-selected map as your opponent. Use Gas, Brake, steering, Drift, and Nitro. Banked points plus an active drift count toward your score; hard crashes lose the active drift.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Drift for 90 seconds on the same seed-selected map as your opponent. Rotate your phone to landscape. Use Gas, Brake, steering, Drift, and Nitro. Damage removes points and hard crashes lose the active drift.</div>
       <div class="small-text" id="rainline-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="rainline-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>
