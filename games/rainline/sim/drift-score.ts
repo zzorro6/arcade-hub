@@ -6,13 +6,16 @@ export interface DriftScore {
   active: boolean;
   seconds: number;
   grace: number;
+  damage: number;
 }
 
 export interface DriftSample {
   readonly slip: number;
   readonly speed: number;
+  readonly forwardSpeed: number;
   readonly onRoad: boolean;
   readonly impact: number;
+  readonly damage: number;
 }
 
 export type DriftEvent =
@@ -24,14 +27,16 @@ export type DriftEvent =
 export const DRIFT_SCORE = {
   minSlip: 0.2,
   minSpeed: 9,
+  minForwardSpeed: 8,
   pointsPerRadianMetre: 9,
   secondsPerMultiplier: 2.5,
   maxMultiplier: 5,
   graceSeconds: 1.1,
   failImpact: 3,
+  damagePointLoss: 0.5,
 } as const;
 
-export const createDriftScore = (): DriftScore => ({ current: 0, multiplier: 1, total: 0, best: 0, active: false, seconds: 0, grace: 0 });
+export const createDriftScore = (): DriftScore => ({ current: 0, multiplier: 1, total: 0, best: 0, active: false, seconds: 0, grace: 0, damage: 0 });
 
 function endRun(score: DriftScore): void {
   score.current = 0;
@@ -42,12 +47,21 @@ function endRun(score: DriftScore): void {
 }
 
 export function stepDriftScore(score: DriftScore, sample: DriftSample, dt: number): DriftEvent | null {
+  if (sample.damage > score.damage) {
+    score.damage = Math.min(1, sample.damage);
+    const combined = score.total + score.current;
+    const kept = Math.round(combined * (1 - score.damage * DRIFT_SCORE.damagePointLoss));
+    const lost = combined - kept;
+    const currentBefore = score.current;
+    score.current = Math.max(0, score.current - lost);
+    score.total = Math.max(0, score.total - (lost - (currentBefore - score.current)));
+  }
   if (score.active && sample.impact > DRIFT_SCORE.failImpact) {
     const lost = Math.round(score.current);
     endRun(score);
     return { kind: 'fail', lost };
   }
-  const sliding = Math.abs(sample.slip) > DRIFT_SCORE.minSlip && sample.speed > DRIFT_SCORE.minSpeed && sample.onRoad;
+  const sliding = Math.abs(sample.slip) > DRIFT_SCORE.minSlip && sample.forwardSpeed > DRIFT_SCORE.minForwardSpeed && sample.speed > DRIFT_SCORE.minSpeed && sample.onRoad;
   if (sliding) {
     const started = !score.active;
     score.active = true;

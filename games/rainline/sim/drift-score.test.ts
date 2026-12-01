@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { createDriftScore, DRIFT_SCORE, stepDriftScore, type DriftEvent, type DriftSample } from './drift-score.ts';
 
 const DT = 1 / 120;
-const SLIDE: DriftSample = { slip: 0.6, speed: 25, onRoad: true, impact: 0 };
-const STRAIGHT: DriftSample = { slip: 0, speed: 25, onRoad: true, impact: 0 };
+const SLIDE: DriftSample = { slip: 0.6, speed: 25, forwardSpeed: 25, onRoad: true, impact: 0, damage: 0 };
+const STRAIGHT: DriftSample = { slip: 0, speed: 25, forwardSpeed: 25, onRoad: true, impact: 0, damage: 0 };
 
 function run(score: ReturnType<typeof createDriftScore>, sample: DriftSample, seconds: number): DriftEvent[] {
   const events: DriftEvent[] = [];
@@ -48,4 +48,19 @@ test('hitting a wall loses the run', () => {
 test('sliding on the grass does not score', () => {
   const score = createDriftScore();
   assert.deepEqual(run(score, { ...SLIDE, onRoad: false }, 2), []);
+});
+
+test('spinning or driving backwards does not score', () => {
+  const score = createDriftScore();
+  assert.deepEqual(run(score, { ...SLIDE, forwardSpeed: 2 }, 2), []);
+  assert.deepEqual(run(score, { ...SLIDE, forwardSpeed: -12 }, 2), []);
+  assert.equal(score.total, 0);
+});
+
+test('damage removes a share of banked and active points', () => {
+  const score = createDriftScore();
+  run(score, SLIDE, 3);
+  const before = score.total + score.current;
+  stepDriftScore(score, { ...STRAIGHT, damage: 0.4 }, DT);
+  assert.equal(Math.round(score.total + score.current), Math.round(before * 0.8));
 });

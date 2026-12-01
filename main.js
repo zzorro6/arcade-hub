@@ -1965,7 +1965,7 @@ function activeTimedMatch() {
   return null;
 }
 
-async function submitTimedOutMatch() {
+async function submitTimedOutMatch(completionMessage = 'Time expired. Your latest recorded score was submitted.') {
   const active = activeTimedMatch();
   const state = active?.state;
   if (timedMatchSubmitting || !state?.inWager || !state.matchId || !state.playerSlot) return;
@@ -1987,7 +1987,7 @@ async function submitTimedOutMatch() {
     currentGameId = null;
     hubPanel = 'results';
     render();
-    alert('Time expired. Your latest recorded score was submitted.');
+    alert(completionMessage);
   } catch (error) {
     console.error('Timed score submission failed', error);
     const resultEl = document.getElementById(active.resultId);
@@ -3884,7 +3884,7 @@ function mountRainline() {
 
   if (rainlineMessageHandler) window.removeEventListener("message", rainlineMessageHandler);
   rainlineMessageHandler = (event) => {
-    if (!event.data || event.data.type !== 'rainline-progress') return;
+    if (!event.data || !['rainline-progress', 'rainline-gameover'].includes(event.data.type)) return;
     const iframe = document.getElementById("rainline-iframe");
     if (!iframe || event.source !== iframe.contentWindow) return;
     if (rainlineState?.inWager && event.data.seed !== String(rainlineState.matchId)) return;
@@ -3893,6 +3893,7 @@ function mountRainline() {
     const scoreEl = document.getElementById("rainline-score");
     if (scoreEl) scoreEl.textContent = String(score);
     handleRainlineProgress(score);
+    if (event.data.type === 'rainline-gameover') void submitTimedOutMatch('Finished. Your total drift score was submitted.');
   };
   window.addEventListener("message", rainlineMessageHandler);
 

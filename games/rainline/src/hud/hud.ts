@@ -6,7 +6,7 @@ import { createQualityControl, defaultQuality, type QualityChoice } from './qual
 import { createSwapText } from './swap-text.ts';
 import { createTrackPicker, type TrackOption } from './track-picker.ts';
 
-export type GameMode = 'boot' | 'lobby' | 'countdown' | 'racing' | 'leaving';
+export type GameMode = 'boot' | 'lobby' | 'countdown' | 'racing' | 'finished' | 'leaving';
 
 export interface HudTracks {
   readonly options: readonly TrackOption[];

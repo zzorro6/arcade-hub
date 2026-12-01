@@ -47,6 +47,7 @@ const PERF_READOUT_SECONDS = 0.5;
 const ARCADE = {
   qualityLevel: 4,
   rainStrength: 0,
+  durationSeconds: 90,
 } as const;
 const FIXED_LOOK = { pixelsX: 0, pixelsY: 0, back: false, backKey: false } as const;
 const MEME = {
@@ -254,6 +255,7 @@ async function boot(): Promise<void> {
   let captureKickDue = 0;
   let postedScore = -1;
   let scorePostDue = 0;
+  let arcadeSeconds = 0;
 
   const arcadeScore = (): number => Math.max(0, Math.round(drift.total + drift.current));
   const arcadePost = (message: object): void => {
@@ -298,6 +300,7 @@ async function boot(): Promise<void> {
   function startCountdown(): void {
     mode = 'countdown';
     postedScore = -1;
+    arcadeSeconds = 0;
     postArcadeScore();
     countdown = COUNTDOWN_SECONDS;
     countdownShown = COUNTDOWN_SECONDS + 1;
@@ -306,6 +309,17 @@ async function boot(): Promise<void> {
     audio.play('ui-start');
     audio.play('engine-start', 0.8);
     if (!arcade.embedded) audio.music(rider ? 'meme' : 'race');
+  }
+
+  function finishArcadeRun(): void {
+    if (mode !== 'racing') return;
+    mode = 'finished';
+    hud.setMode('finished');
+    const score = arcadeScore();
+    postedScore = score;
+    hud.toast(`Finished · ${score}`, 'best');
+    arcadePost({ type: 'rainline-progress', score, seed: arcade.seed, track: info.id, version: 1 });
+    arcadePost({ type: 'rainline-gameover', score, seed: arcade.seed, track: info.id, version: 1 });
   }
 
   function advance(): void {
@@ -653,6 +667,10 @@ async function boot(): Promise<void> {
 
     const driving = mode === 'racing' ? input : IDLE_INPUT;
     if (mode === 'racing') {
+      if (arcade.embedded) {
+        arcadeSeconds += dt;
+        if (arcadeSeconds >= ARCADE.durationSeconds) finishArcadeRun();
+      }
       accumulator += dt;
       let steps = 0;
       while (accumulator >= STEP && steps < MAX_STEPS_PER_FRAME) {

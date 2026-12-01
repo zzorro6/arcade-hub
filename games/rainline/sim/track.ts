@@ -43,25 +43,29 @@ function driftLayout(rx: number, rz: number, second: number, third: number, phas
   return { points, halfWidth: 8, kerbWidth: 1.2, wallOffset: 12.5, spacing: 1 };
 }
 
+function scaledPoints(points: readonly (readonly [number, number])[], scale: number): readonly (readonly [number, number])[] {
+  return points.map(([x, z]) => [Math.round(x * scale), Math.round(z * scale)] as const);
+}
+
 export const DUSK_CIRCUIT: TrackLayout = {
-  points: [
+  points: scaledPoints([
     [-150, -150], [-30, -156], [60, -140], [112, -104], [170, -110], [235, -70], [250, 5], [198, 47], [135, 42],
     [93, 76], [114, 137], [190, 160], [225, 225], [170, 285], [90, 270], [58, 203], [2, 184], [-50, 230],
     [-120, 270], [-190, 230], [-180, 150], [-110, 110], [-90, 40], [-150, -5], [-223, 11], [-275, -30], [-250, -110],
-  ],
+  ], 0.9),
   halfWidth: 8,
   kerbWidth: 1.2,
   wallOffset: 12.5,
   spacing: 1,
 };
 
-export const HARBOR_RING = driftLayout(390, 285, 0.08, 0.04, 0.3);
-export const SWITCHBACK_LOOP = driftLayout(430, 265, 0.12, -0.06, 1.1);
-export const DISTRICT_LOOP = driftLayout(360, 310, -0.07, 0.1, 2.2);
-export const TERMINAL_LOOP = driftLayout(455, 245, 0.05, -0.12, 0.8);
-export const RIDGELINE_LOOP = driftLayout(420, 300, -0.11, -0.05, 1.8);
-export const DOCKSIDE_LOOP = driftLayout(375, 275, 0.14, 0.07, 2.8);
-export const CRESCENT_LOOP = driftLayout(405, 295, -0.05, 0.13, 0.1);
+export const HARBOR_RING = driftLayout(300, 220, 0.16, 0.1, 0.3);
+export const SWITCHBACK_LOOP = driftLayout(320, 190, 0.22, -0.14, 1.1);
+export const DISTRICT_LOOP = driftLayout(285, 215, -0.16, 0.18, 2.2);
+export const TERMINAL_LOOP = driftLayout(330, 180, 0.18, -0.2, 0.8);
+export const RIDGELINE_LOOP = driftLayout(310, 205, -0.22, -0.12, 1.8);
+export const DOCKSIDE_LOOP = driftLayout(275, 205, 0.24, 0.14, 2.8);
+export const CRESCENT_LOOP = driftLayout(305, 210, -0.16, 0.22, 0.1);
 
 export const COAST_HIGHWAY: TrackLayout = {
   points: [

@@ -157,7 +157,7 @@ html, body {
   transform: translateY(14px) scale(0.96);
 }
 
-.hud[data-mode='racing'] .panel, .hud[data-mode='countdown'] .panel { opacity: 1; transform: none; }
+.hud[data-mode='racing'] .panel, .hud[data-mode='countdown'] .panel, .hud[data-mode='finished'] .panel { opacity: 1; transform: none; }
 
 .label {
   font-size: 11px;
