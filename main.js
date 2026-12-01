@@ -1020,6 +1020,7 @@ function setCashEntryIndex(nextIndex) {
   if (typeof updateColorRushCashUI === "function") updateColorRushCashUI();
   if (typeof updateSpeedMinesweeperCashUI === "function") updateSpeedMinesweeperCashUI();
   if (typeof updateProGolfCashUI === "function") updateProGolfCashUI();
+  if (typeof updateRainlineCashUI === "function") updateRainlineCashUI();
 }
 
 function increaseCashEntry() {
@@ -1630,6 +1631,13 @@ const gameCards = [
     mode: "1v1 skill",
     comingSoon: false,
   },
+  {
+    id: "rainline",
+    title: "Rainline Drift",
+    description: "Timed 3D drift tournament on a rain-soaked night circuit. Both players get the same map — link drifts, build multipliers, and bank the highest score.",
+    mode: "1v1 skill",
+    comingSoon: false,
+  },
 ];
 
 let hubPanel = 'games';
@@ -1703,6 +1711,7 @@ function renderHub() {
     "color-rush": { icon: "COLOR", category: "puzzle" },
     "speed-minesweeper": { icon: "MINES", category: "puzzle" },
     "pro-golf": { icon: "GOLF", category: "sports" },
+    "rainline": { icon: "DRIFT", category: "sports" },
   };
 
   mainContent.innerHTML = `
@@ -1898,7 +1907,10 @@ let speedMinesweeperState = null;
 let speedMinesweeperMessageHandler = null;
 let proGolfState = null;
 let proGolfMessageHandler = null;
+let rainlineState = null;
+let rainlineMessageHandler = null;
 let germsWagerMode = "cash"; // "coin" or "cash" (coin wagers hidden for now)
+const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "terminal", "ridgeline", "dockside", "crescent"];
 
 function lockGameArea() {
   const root = document.getElementById("game-root");
@@ -1940,27 +1952,35 @@ function requestCurrentGameScore() {
   });
 }
 
-let proGolfTimeoutSubmitting = false;
+let timedMatchSubmitting = false;
 
 function formatMatchClock(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-async function submitTimedOutProGolf() {
-  if (proGolfTimeoutSubmitting || !proGolfState?.inWager || !proGolfState.matchId || !proGolfState.playerSlot) return;
-  proGolfTimeoutSubmitting = true;
+function activeTimedMatch() {
+  if (currentGameId === 'pro-golf') return { state: proGolfState, scoreId: 'pro-golf-score', resultId: 'pro-golf-wager-result' };
+  if (currentGameId === 'rainline') return { state: rainlineState, scoreId: 'rainline-score', resultId: 'rainline-wager-result' };
+  return null;
+}
+
+async function submitTimedOutMatch() {
+  const active = activeTimedMatch();
+  const state = active?.state;
+  if (timedMatchSubmitting || !state?.inWager || !state.matchId || !state.playerSlot) return;
+  timedMatchSubmitting = true;
   try {
-    let score = Number(document.getElementById('pro-golf-score')?.textContent);
+    let score = Number(document.getElementById(active.scoreId)?.textContent);
     try {
       score = await requestCurrentGameScore();
     } catch (_) {
       // Fall back to the score shown by the hub if the iframe cannot respond.
     }
     if (!Number.isSafeInteger(score) || score < 0) score = 0;
-    await submitMatchScore(proGolfState.matchId, proGolfState.playerSlot, score, true);
-    proGolfState.gameOverReported = true;
-    proGolfState.inWager = false;
+    await submitMatchScore(state.matchId, state.playerSlot, score, true);
+    state.gameOverReported = true;
+    state.inWager = false;
     exitGameFullscreen();
     stopAllGames();
     currentView = 'hub';
@@ -1970,22 +1990,24 @@ async function submitTimedOutProGolf() {
     alert('Time expired. Your latest recorded score was submitted.');
   } catch (error) {
     console.error('Timed score submission failed', error);
-    const resultEl = document.getElementById('pro-golf-wager-result');
+    const resultEl = document.getElementById(active.resultId);
     if (resultEl) resultEl.textContent = 'Time expired. Retrying score submission — do not close this page.';
   } finally {
-    proGolfTimeoutSubmitting = false;
+    timedMatchSubmitting = false;
   }
 }
 
-function updateProGolfPlayTimer(timerEl) {
+function updateTimedMatchTimer(timerEl) {
   if (!timerEl) return;
-  const active = currentGameId === 'pro-golf' && proGolfState?.inWager && proGolfState.matchStartedAt;
-  timerEl.hidden = !active;
-  if (!active) return;
-  const remaining = new Date(proGolfState.matchStartedAt).getTime() + MATCH_TIMEOUT_MS - Date.now();
+  const active = activeTimedMatch();
+  const state = active?.state;
+  const enabled = Boolean(state?.inWager && state.matchStartedAt);
+  timerEl.hidden = !enabled;
+  if (!enabled) return;
+  const remaining = new Date(state.matchStartedAt).getTime() + MATCH_TIMEOUT_MS - Date.now();
   timerEl.textContent = remaining > 0 ? `Time ${formatMatchClock(remaining)}` : 'Time expired';
   timerEl.classList.toggle('play-timer-expired', remaining <= 30000);
-  if (remaining <= 0) void submitTimedOutProGolf();
+  if (remaining <= 0) void submitTimedOutMatch();
 }
 
 function showPlayConfirmation({ title, message, confirmText }) {
@@ -2051,14 +2073,14 @@ function unlockGameArea() {
       if (polling) return;
       polling = true;
       try { score.textContent = `Score: ${await requestCurrentGameScore()}`; } catch (_) {}
-      updateProGolfPlayTimer(timer);
+      updateTimedMatchTimer(timer);
       polling = false;
     }, 500);
     const exit = document.createElement('button');
     exit.className = 'btn btn-secondary';
     exit.textContent = 'Forfeit / Exit';
     exit.onclick = async () => {
-      const states = { 'pro-golf': proGolfState, 'avoid-germs': germsState, 'night-shift': nightShiftState,
+      const states = { 'pro-golf': proGolfState, 'rainline': rainlineState, 'avoid-germs': germsState, 'night-shift': nightShiftState,
         'geometry-rush': geometryRushState, 'color-rush': colorRushState,
         'speed-minesweeper': speedMinesweeperState, 'flappy-race': flappyState };
       const state = states[currentGameId];
@@ -2098,7 +2120,7 @@ function unlockGameArea() {
     shell?.append(toolbar);
     const warning = document.createElement('div');
     warning.id = 'play-warning';
-    warning.className = proGolfState?.inWager ? 'play-warning-active' : '';
+    warning.className = [proGolfState, rainlineState, germsState, nightShiftState, geometryRushState, colorRushState, speedMinesweeperState, flappyState].some((state) => state?.inWager) ? 'play-warning-active' : '';
     warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
     shell?.append(warning);
   }
@@ -2188,6 +2210,8 @@ function renderGameScreen() {
     mountSpeedMinesweeper();
   } else if (currentGameId === "pro-golf") {
     mountProGolf();
+  } else if (currentGameId === "rainline") {
+    mountRainline();
   } else {
     const root = document.getElementById("game-root");
     root.textContent = "Prototype coming soon.";
@@ -2195,7 +2219,7 @@ function renderGameScreen() {
 
   // The game stays locked behind an overlay until the player picks Start
   // Tournament (any *-wager button) or Practice — no free preview play.
-  const inWager = [proGolfState, germsState, nightShiftState, geometryRushState,
+  const inWager = [proGolfState, rainlineState, germsState, nightShiftState, geometryRushState,
     colorRushState, speedMinesweeperState, flappyState].some((s) => s?.inWager);
   if (!inWager) lockGameArea();
   else unlockGameArea();
@@ -2204,7 +2228,7 @@ function renderGameScreen() {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const check = setInterval(() => {
       if (!document.body.contains(shell)) { clearInterval(check); return; }
-      const active = [proGolfState, germsState, nightShiftState, geometryRushState,
+      const active = [proGolfState, rainlineState, germsState, nightShiftState, geometryRushState,
         colorRushState, speedMinesweeperState, flappyState].some((state) => state?.inWager);
       if (active) { clearInterval(check); unlockGameArea(); }
     }, 100);
@@ -3802,6 +3826,178 @@ async function handleProGolfGameOver(score) {
   }
 }
 
+function mountRainline() {
+  const root = document.getElementById("game-root");
+  const practiceTrack = RAINLINE_TRACK_IDS[Math.floor(Math.random() * RAINLINE_TRACK_IDS.length)] || "city";
+  const gameUrl = rainlineState?.inWager && rainlineState.matchId
+    ? `games/rainline/dist/index.html?arcade=1&v=1&seed=${encodeURIComponent(rainlineState.matchId)}`
+    : `games/rainline/dist/index.html?arcade=1&v=1&track=${encodeURIComponent(practiceTrack)}`;
+  root.innerHTML = `
+    <div class="germs-layout">
+      <div class="germs-top">
+        <div class="small-text">Score this run</div>
+        <div class="chicken-score" id="rainline-score">0</div>
+
+        <button class="btn btn-secondary" id="rainline-wager">Start Tournament</button>
+
+        <div id="rainline-cash-controls">
+          <div class="bet-controls">
+            <button class="bet-btn" id="rainline-cash-down">-</button>
+            <span class="bet-label" id="rainline-cash-label">Entry: $1.00</span>
+            <button class="bet-btn" id="rainline-cash-up">+</button>
+          </div>
+          <div class="small-text" id="rainline-cash-payout" style="margin-top:0.15rem; min-height:1em;">Win: $1.70</div>
+        </div>
+      </div>
+
+      <div class="card" data-leaderboard-card="true" style="margin-top:0.5rem; margin-bottom:0.75rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Rainline Drift</h3>
+          <button id="rainline-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
+        </div>
+        <div id="rainline-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
+      </div>
+
+      <div class="pro-golf-frame-wrap">
+        <iframe
+          id="rainline-iframe"
+          title="Rainline Drift"
+          src="${gameUrl}"
+          allow="autoplay"
+        ></iframe>
+      </div>
+      <div class="small-text" style="margin-top:0.5rem;">Drift for 10 minutes on the same seed-selected map as your opponent. Use Gas, Brake, steering, Drift, and Nitro. Banked points plus an active drift count toward your score; hard crashes lose the active drift.</div>
+      <div class="small-text" id="rainline-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
+      <div id="rainline-provably-fair" style="margin-top:0.5rem;display:none;"></div>
+    </div>
+  `;
+
+  const wagerBtn = document.getElementById("rainline-wager");
+  if (wagerBtn) wagerBtn.addEventListener("click", handleRainlineWagerClick);
+  document.getElementById("rainline-cash-down")?.addEventListener("click", () => decreaseCashEntry());
+  document.getElementById("rainline-cash-up")?.addEventListener("click", () => increaseCashEntry());
+  updateRainlineCashUI();
+  loadLeaderboardForGame("rainline", "rainline-leaderboard");
+  document.getElementById("rainline-leaderboard-refresh")?.addEventListener("click", () => {
+    loadLeaderboardForGame("rainline", "rainline-leaderboard");
+  });
+
+  if (rainlineMessageHandler) window.removeEventListener("message", rainlineMessageHandler);
+  rainlineMessageHandler = (event) => {
+    if (!event.data || event.data.type !== 'rainline-progress') return;
+    const iframe = document.getElementById("rainline-iframe");
+    if (!iframe || event.source !== iframe.contentWindow) return;
+    if (rainlineState?.inWager && event.data.seed !== String(rainlineState.matchId)) return;
+    const score = event.data.score;
+    if (!Number.isSafeInteger(score) || score < 0 || score > 5000000) return;
+    const scoreEl = document.getElementById("rainline-score");
+    if (scoreEl) scoreEl.textContent = String(score);
+    handleRainlineProgress(score);
+  };
+  window.addEventListener("message", rainlineMessageHandler);
+
+  if (rainlineState?.inWager) {
+    if (wagerBtn) wagerBtn.style.display = "none";
+    const pfEl = document.getElementById("rainline-provably-fair");
+    if (pfEl && rainlineState.serverSeedHash) {
+      pfEl.style.display = "block";
+      pfEl.innerHTML = renderProvablyFairBadge(rainlineState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(rainlineState.serverSeedHash, rainlineState.serverSeed, rainlineState.matchId);
+    }
+  }
+}
+
+function updateRainlineCashUI() {
+  const entry = getCurrentCashEntry();
+  const total = entry * 2;
+  const payout = total - total * 0.15;
+  const cashLabel = document.getElementById("rainline-cash-label");
+  if (cashLabel) cashLabel.textContent = `Entry: $${entry.toFixed(2)}`;
+  const cashPayout = document.getElementById("rainline-cash-payout");
+  if (cashPayout) cashPayout.textContent = `Win: $${payout.toFixed(2)}`;
+  const cashUp = document.getElementById("rainline-cash-up");
+  const cashDown = document.getElementById("rainline-cash-down");
+  if (cashUp) cashUp.disabled = currentCashEntryIndex >= CASH_ENTRY_AMOUNTS.length - 1;
+  if (cashDown) cashDown.disabled = currentCashEntryIndex <= 0;
+}
+
+async function handleRainlineWagerClick() {
+  if (!supabaseClient || !currentUser) {
+    openAuthModal("login");
+    return;
+  }
+
+  const canPlay = await checkBanBeforeGame('rainline');
+  if (!canPlay) return;
+
+  const btn = document.getElementById("rainline-wager");
+  if (!btn) return;
+  const cashEntry = getCurrentCashEntry();
+  const now = Date.now();
+  const last = lastWagerAtByGame["rainline"] || 0;
+  if (now - last < WAGER_COOLDOWN_MS) {
+    const remaining = Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000);
+    alert(`Please wait ${remaining}s before starting another Rainline tournament.`);
+    return;
+  }
+  if (rainlineState?.inWager) {
+    btn.style.display = "none";
+    alert("You already have an active tournament round. Finish it before starting another.");
+    return;
+  }
+  if ((currentUser.cash_balance ?? 0) < cashEntry) {
+    alert(`Not enough cash for a $${cashEntry.toFixed(2)} entry. Please deposit more.`);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.style.display = "none";
+
+  try {
+    const match = await createCashMatchForGame("rainline", cashEntry);
+    if (!match) throw new Error("Could not create cash match.");
+    const slot = match.player2_id === currentUser.id ? "player2" : "player1";
+    lastWagerAtByGame["rainline"] = now;
+    rainlineState = rainlineState || {};
+    rainlineState.inWager = true;
+    rainlineState.matchId = match.id;
+    rainlineState.playerSlot = slot;
+    rainlineState.gameOverReported = false;
+    rainlineState.cashEntry = cashEntry;
+    rainlineState.matchStartedAt = matchPlayerStartedAt(match, slot) || new Date().toISOString();
+    rainlineState.provablyFairId = match.provablyFairId || null;
+    rainlineState.serverSeedHash = match.serverSeedHash || null;
+    rainlineState.serverSeed = match.serverSeed || null;
+    await loadCurrentUser();
+    const iframe = document.getElementById("rainline-iframe");
+    if (iframe) iframe.src = `games/rainline/dist/index.html?arcade=1&v=1&seed=${encodeURIComponent(match.id)}`;
+    const scoreEl = document.getElementById("rainline-score");
+    if (scoreEl) scoreEl.textContent = "0";
+    const resultEl = document.getElementById("rainline-wager-result");
+    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Same map as your opponent — highest drift score wins.`;
+    const pfEl = document.getElementById("rainline-provably-fair");
+    if (pfEl && rainlineState.serverSeedHash) {
+      pfEl.style.display = "block";
+      pfEl.innerHTML = renderProvablyFairBadge(rainlineState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(rainlineState.serverSeedHash, null, rainlineState.matchId);
+    }
+  } catch (err) {
+    console.error(err);
+    alert(err.message || "Failed to start wager match.");
+  } finally {
+    if (btn && !rainlineState?.inWager) btn.disabled = false;
+  }
+}
+
+async function handleRainlineProgress(score) {
+  if (!supabaseClient || !currentUser || !rainlineState?.inWager || !rainlineState.matchId || !rainlineState.playerSlot) return;
+  try {
+    await submitMatchScore(rainlineState.matchId, rainlineState.playerSlot, score, false);
+  } catch (err) {
+    console.error("Failed to submit live score", err);
+  }
+}
+
 function stopAllGames() {
   if (flappyMessageHandler) {
     window.removeEventListener("message", flappyMessageHandler);
@@ -3853,6 +4049,12 @@ function stopAllGames() {
     proGolfMessageHandler = null;
   }
   proGolfState = null;
+
+  if (rainlineMessageHandler) {
+    window.removeEventListener("message", rainlineMessageHandler);
+    rainlineMessageHandler = null;
+  }
+  rainlineState = null;
 }
 
 // --- Flappy Race (original canvas Flappy Bird clone, iframe-embedded) ---
@@ -4657,6 +4859,7 @@ function getWagerResultElementForGame(gameId) {
     "color-rush": "color-rush-wager-result",
     "speed-minesweeper": "speed-minesweeper-wager-result",
     "pro-golf": "pro-golf-wager-result",
+    "rainline": "rainline-wager-result",
   }[gameId] || '');
 }
 

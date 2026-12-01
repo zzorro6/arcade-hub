@@ -147,9 +147,9 @@ test('unfilled matches stay pending and completed ties require review instead of
 });
 
 test('paid golf shows a ten-minute timer and submits the latest score on expiry', () => {
-  assert.match(source, /submitTimedOutProGolf/);
+  assert.match(source, /submitTimedOutMatch/);
   assert.match(source, /MATCH_TIMEOUT_MS - Date\.now\(\)/);
-  assert.match(source, /submitMatchScore\(proGolfState\.matchId, proGolfState\.playerSlot, score, true\)/);
+  assert.match(source, /submitMatchScore\(state\.matchId, state\.playerSlot, score, true\)/);
   assert.match(source, /play-timer/);
   assert.match(source, /matchPlayerStartedAt\(match, slot\)/);
   assert.match(moneySql, /player1_started_at timestamptz/);
@@ -159,6 +159,17 @@ test('paid golf shows a ten-minute timer and submits the latest score on expiry'
   assert.match(source, /showPlayConfirmation/);
   assert.match(styles, /:not\(\.play-confirm\)/);
   assert.doesNotMatch(source, /\bconfirm\(/);
+});
+
+test('Rainline uses seed-selected maps, live scores, and the shared timed submission path', () => {
+  assert.match(source, /id: "rainline"/);
+  assert.match(source, /mountRainline\(\)/);
+  assert.match(source, /games\/rainline\/dist\/index\.html\?arcade=1/);
+  assert.match(source, /seed=\$\{encodeURIComponent\(match\.id\)\}/);
+  assert.match(source, /rainline-progress/);
+  assert.match(source, /createCashMatchForGame\("rainline", cashEntry\)/);
+  assert.match(source, /'rainline': rainlineState/);
+  assert.match(source, /currentGameId === 'rainline'/);
 });
 
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {

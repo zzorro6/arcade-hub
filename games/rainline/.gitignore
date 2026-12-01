@@ -1,0 +1,11 @@
+node_modules
+.DS_Store
+*.blend1
+__pycache__
+*.pyc
+dist-portal
+rainline-portal.zip
+public/local
+.wrangler
+dist-playgama
+rainline-playgama.zip
