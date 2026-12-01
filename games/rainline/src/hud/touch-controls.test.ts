@@ -21,3 +21,9 @@ test('steering, throttle and brake are held, menu actions are tapped', () => {
     assert.equal(button.action, held ? 'hold' : 'tap', button.label);
   }
 });
+
+test('embedded driving uses the gas swipe for nitro instead of a separate button', () => {
+  const codes = touchLayout(false, false).map((button) => button.code);
+  assert.ok(codes.includes('ArrowUp'));
+  assert.ok(!codes.includes('ShiftLeft'));
+});

@@ -15,6 +15,10 @@ export interface TouchTarget {
   tap(code: string): void;
 }
 
+const TOUCH = {
+  nitroSwipePixels: 42,
+} as const;
+
 const DRIVING: readonly TouchButton[] = [
   { label: '◀', code: 'ArrowLeft', action: 'hold', cluster: 'steer', size: 'big' },
   { label: '▶', code: 'ArrowRight', action: 'hold', cluster: 'steer', size: 'big' },
@@ -32,7 +36,7 @@ const KICKS: readonly TouchButton[] = [
 ];
 
 export const touchLayout = (kicks: boolean, menu = true): readonly TouchButton[] => {
-  const driving = menu ? DRIVING : DRIVING.filter((button) => button.cluster !== 'menu');
+  const driving = menu ? DRIVING : DRIVING.filter((button) => button.cluster !== 'menu' && button.code !== 'ShiftLeft');
   return kicks ? [...driving, ...KICKS] : driving;
 };
 
@@ -52,9 +56,11 @@ export function createTouchControls(target: TouchTarget, kicks: boolean, menu = 
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `touch-button ${spec.size}`;
-    button.textContent = spec.label;
-    button.setAttribute('aria-label', spec.label);
+    button.textContent = !menu && spec.code === 'ArrowUp' ? 'Gas\n↑ Nitro' : spec.label;
+    button.setAttribute('aria-label', !menu && spec.code === 'ArrowUp' ? 'Gas, swipe up for nitro' : spec.label);
     const pointers = new Set<number>();
+    const pointerStarts = new Map<number, number>();
+    const nitroPointers = new Set<number>();
     const press = (event: PointerEvent): void => {
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
@@ -64,13 +70,30 @@ export function createTouchControls(target: TouchTarget, kicks: boolean, menu = 
         button.classList.add('down');
       }
       pointers.add(event.pointerId);
+      pointerStarts.set(event.pointerId, event.clientY);
+    };
+    const move = (event: PointerEvent): void => {
+      if (menu || spec.code !== 'ArrowUp') return;
+      const startY = pointerStarts.get(event.pointerId);
+      if (startY === undefined) return;
+      if (!nitroPointers.has(event.pointerId) && startY - event.clientY >= TOUCH.nitroSwipePixels) {
+        nitroPointers.add(event.pointerId);
+        target.hold('ShiftLeft');
+        button.classList.add('nitro');
+      }
     };
     const lift = (event: PointerEvent): void => {
+      pointerStarts.delete(event.pointerId);
+      if (nitroPointers.delete(event.pointerId)) {
+        target.release('ShiftLeft');
+        if (nitroPointers.size === 0) button.classList.remove('nitro');
+      }
       if (!pointers.delete(event.pointerId) || pointers.size > 0) return;
       if (spec.action === 'hold') target.release(spec.code);
       button.classList.remove('down');
     };
     button.addEventListener('pointerdown', press);
+    button.addEventListener('pointermove', move);
     button.addEventListener('pointerup', lift);
     button.addEventListener('pointercancel', lift);
     button.addEventListener('lostpointercapture', lift);

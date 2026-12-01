@@ -169,6 +169,7 @@ test('Rainline uses seed-selected maps, live scores, and the shared timed submis
   assert.match(source, /seed=\$\{encodeURIComponent\(match\.id\)\}/);
   assert.match(source, /rainline-started/);
   assert.match(source, /rainline-progress/);
+  assert.match(source, /rainline-continue/);
   assert.match(source, /createCashMatchForGame\("rainline", cashEntry\)/);
   assert.match(source, /'rainline': rainlineState/);
   assert.match(source, /currentGameId === 'rainline'/);

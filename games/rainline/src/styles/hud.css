@@ -412,10 +412,32 @@ html, body {
   pointer-events: none;
 }
 
-.hud[data-mode='finished'] .finish { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.hud[data-mode='finished'] .finish { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
 .finish-title { margin: 0; font-size: 34px; font-weight: 900; font-style: italic; letter-spacing: 0.1em; text-transform: uppercase; color: var(--amber); }
 .finish-score { font-size: 58px; line-height: 1; font-weight: 900; font-style: italic; }
 .finish-detail { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); text-align: center; }
+.finish-rows { display: grid; gap: 5px; width: 100%; margin-top: 4px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.finish-row { display: flex; justify-content: space-between; gap: 24px; font-size: 13px; color: var(--dim); }
+.finish-row strong { color: var(--ink); font-weight: 800; }
+.finish-continue {
+  min-width: 150px;
+  height: 42px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  outline: none;
+  transition: transform var(--spring-bouncy-ms) var(--spring-bouncy), background-color var(--spring-smooth-ms) var(--spring-smooth);
+}
+.finish-continue:hover { transform: scale(1.04); background: rgba(255, 255, 255, 0.2); }
+.finish-continue:active { transform: scale(0.96); }
 .hud[data-embedded='yes'] .lap .rows { display: none; }
 
 .countdown {
@@ -544,12 +566,14 @@ html, body {
   outline: none;
   -webkit-tap-highlight-color: transparent;
   pointer-events: none;
+  white-space: pre-line;
   transition: transform var(--spring-bouncy-ms) var(--spring-bouncy), background-color var(--spring-snappy-ms) var(--spring-snappy);
 }
 
 .touch-button.big { min-width: 86px; height: 86px; font-size: 22px; }
 .touch-cluster.menu .touch-button { min-width: 0; height: 38px; font-size: 12px; }
 .touch-button.down { transform: scale(0.92); background: rgba(255, 255, 255, 0.22); }
+.touch-button.nitro { background: rgba(98, 228, 255, 0.28); }
 
 @media (pointer: coarse) {
   .touch { display: block; }
@@ -567,7 +591,7 @@ html, body {
   .audio { right: max(10px, env(safe-area-inset-right)); bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 84px); height: 36px; gap: 8px; padding: 0 10px 0 5px; }
   .mute { width: 28px; height: 28px; }
   .volume { width: 72px; }
-  .drift { top: 24vh; }
+  .drift { top: 34vh; }
 }
 
 @media (pointer: coarse) and (orientation: portrait) {

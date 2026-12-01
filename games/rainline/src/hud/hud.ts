@@ -47,7 +47,8 @@ export interface Hud {
   update(view: HudView, dt: number): void;
   countdown(text: string): void;
   toast(text: string, tone: ToastTone): void;
-  finish(title: string, score: number, detail: string): void;
+  finish(title: string, score: number, detail: string, rows: readonly (readonly [string, string])[]): void;
+  onFinish(handler: () => void): void;
   driftBanked(): void;
   driftFailed(): void;
   readonly audio: AudioSetting;
@@ -141,7 +142,10 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
   const finishTitle = make('h2', 'finish-title', 'Finished');
   const finishScore = make('div', 'finish-score', '0');
   const finishDetail = make('div', 'finish-detail', '');
-  finish.append(make('div', 'label', 'Race result'), finishTitle, finishScore, finishDetail);
+  const finishRows = make('div', 'finish-rows');
+  const finishContinue = make('button', 'finish-continue', 'Continue');
+  finishContinue.type = 'button';
+  finish.append(make('div', 'label', 'Race result'), finishTitle, finishScore, finishDetail, finishRows, finishContinue);
 
   const speedo = make('div', 'panel speedo');
   const speedRow = make('div', 'row');
@@ -235,10 +239,21 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
       window.clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => toast.set(''), TOAST_SECONDS * 1000);
     },
-    finish(title, scoreValue, detail) {
+    finish(title, scoreValue, detail, rows) {
       finishTitle.textContent = title;
       finishScore.textContent = scoreValue.toLocaleString('en-US');
       finishDetail.textContent = detail;
+      finishRows.replaceChildren(...rows.map(([name, value]) => {
+        const row = make('div', 'finish-row');
+        row.append(make('span', '', name), make('strong', '', value));
+        return row;
+      }));
+    },
+    onFinish(handler) {
+      finishContinue.addEventListener('click', () => {
+        finishContinue.blur();
+        handler();
+      });
     },
     driftBanked() {
       pulse(total, [{ transform: 'scale(1.35)', color: '#7dffb0' }, { transform: 'scale(1)', color: '#f3f6fb' }]);

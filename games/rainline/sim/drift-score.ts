@@ -7,6 +7,8 @@ export interface DriftScore {
   seconds: number;
   grace: number;
   damage: number;
+  damageLost: number;
+  impactLost: number;
   furthestDistance: number;
 }
 
@@ -38,7 +40,7 @@ export const DRIFT_SCORE = {
   damagePointLoss: 0.5,
 } as const;
 
-export const createDriftScore = (): DriftScore => ({ current: 0, multiplier: 1, total: 0, best: 0, active: false, seconds: 0, grace: 0, damage: 0, furthestDistance: Number.NEGATIVE_INFINITY });
+export const createDriftScore = (): DriftScore => ({ current: 0, multiplier: 1, total: 0, best: 0, active: false, seconds: 0, grace: 0, damage: 0, damageLost: 0, impactLost: 0, furthestDistance: Number.NEGATIVE_INFINITY });
 
 function endRun(score: DriftScore): void {
   score.current = 0;
@@ -57,9 +59,11 @@ export function stepDriftScore(score: DriftScore, sample: DriftSample, dt: numbe
     const currentBefore = score.current;
     score.current = Math.max(0, score.current - lost);
     score.total = Math.max(0, score.total - (lost - (currentBefore - score.current)));
+    score.damageLost += lost;
   }
   if (score.active && sample.impact > DRIFT_SCORE.failImpact) {
     const lost = Math.round(score.current);
+    score.impactLost += lost;
     endRun(score);
     return { kind: 'fail', lost };
   }

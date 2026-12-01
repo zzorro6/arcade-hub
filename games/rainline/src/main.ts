@@ -320,7 +320,8 @@ async function boot(): Promise<void> {
     postedScore = score;
     const heading = reason === 'finish' ? 'Finished' : 'Time expired';
     const detail = lapSeconds === null ? 'Your current score was submitted' : `Finish ${formatLapTime(lapSeconds)} · score submitted`;
-    hud.finish(heading, score, detail);
+    const damageLost = Math.round(drift.damageLost), impactLost = Math.round(drift.impactLost), earned = score + damageLost + impactLost;
+    hud.finish(heading, score, detail, [['Drift points', earned.toLocaleString('en-US')], ['Damage removed', `−${damageLost.toLocaleString('en-US')}`], ['Hard hits lost', `−${impactLost.toLocaleString('en-US')}`], ['Total score', score.toLocaleString('en-US')]]);
     arcadePost({ type: 'rainline-progress', score, seed: arcade.seed, track: info.id, version: 1 });
     arcadePost({ type: 'rainline-gameover', score, reason, seed: arcade.seed, track: info.id, version: 1 });
   }
@@ -334,6 +335,10 @@ async function boot(): Promise<void> {
   }
 
   hud.onStart(advance);
+  hud.onFinish(() => {
+    if (arcade.embedded) arcadePost({ type: 'rainline-continue', seed: arcade.seed, track: info.id, version: 1 });
+    else enterLobby();
+  });
   hud.onTrack((id) => {
     const destination = venueAddress(window.location.pathname, id, rememberVenue(id));
     mode = 'leaving';

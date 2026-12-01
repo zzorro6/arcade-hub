@@ -3889,10 +3889,20 @@ function mountRainline() {
 
   if (rainlineMessageHandler) window.removeEventListener("message", rainlineMessageHandler);
   rainlineMessageHandler = (event) => {
-    if (!event.data || !['rainline-started', 'rainline-progress', 'rainline-gameover'].includes(event.data.type)) return;
+    if (!event.data || !['rainline-started', 'rainline-progress', 'rainline-gameover', 'rainline-continue'].includes(event.data.type)) return;
     const iframe = document.getElementById("rainline-iframe");
     if (!iframe || event.source !== iframe.contentWindow) return;
     if (rainlineState?.inWager && event.data.seed !== String(rainlineState.matchId)) return;
+    if (event.data.type === 'rainline-continue') {
+      if (!rainlineState?.inWager) {
+        exitGameFullscreen();
+        stopAllGames();
+        currentView = 'hub';
+        currentGameId = null;
+        render();
+      }
+      return;
+    }
     if (event.data.type === 'rainline-started') {
       if (rainlineState?.inWager) rainlineState.matchStartedAt = new Date().toISOString();
       return;
