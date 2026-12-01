@@ -101,7 +101,8 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
     keys.append(item);
   }
   const picker = createTrackPicker(tracks.options, tracks.current);
-  if (tracks.embedded) lobby.append(make('h1', 'title', 'RAINLINE'), make('p', 'tagline', tracks.tagline));
+  const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+  if (tracks.embedded) lobby.append(make('h1', 'title', 'RAINLINE'), make('p', 'tagline', tracks.tagline), start, ...(coarsePointer ? [] : [keys]));
   else lobby.append(make('h1', 'title', 'RAINLINE'), make('p', 'tagline', tracks.tagline), picker.element, start, keys);
   const curtain = make('div', 'curtain');
 

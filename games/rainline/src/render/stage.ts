@@ -151,7 +151,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       return { width: Math.round(window.innerWidth * pixelRatio), height: Math.round(window.innerHeight * pixelRatio) };
     },
     async warmup() {
-      await renderer.compileAsync(scene, camera);
+      renderer.compile(scene, camera);
       renderFrame(0);
     },
     render: renderFrame,

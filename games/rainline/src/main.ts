@@ -328,8 +328,7 @@ async function boot(): Promise<void> {
   void portalStarted.then(() => portal.ready());
   const capture = captureModeOf(window.location.search);
   if (arcade.embedded) {
-    mode = 'lobby';
-    startCountdown();
+    enterLobby();
   } else if (capture) {
     mode = 'racing';
     hud.setMode('racing');
