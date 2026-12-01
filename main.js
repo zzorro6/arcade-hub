@@ -962,6 +962,7 @@ let currentWagerIndex = 1; // start at 100 coins
 const WAGER_COOLDOWN_MS = 10_000; // 10 seconds between wagers per game
 const lastWagerAtByGame = {}; // { [gameId]: timestamp }
 const MATCH_TIMEOUT_MS = 10 * 60 * 1000; // Each occupied seat gets 10 minutes from its own entry time.
+const RAINLINE_MATCH_TIMEOUT_MS = 5 * 60 * 1000;
 
 function matchPlayerStartedAt(match, slot) {
   return match?.[`${slot}_started_at`] || match?.created_at || null;
@@ -1960,22 +1961,26 @@ function formatMatchClock(ms) {
 }
 
 function activeTimedMatch() {
-  if (currentGameId === 'pro-golf') return { state: proGolfState, scoreId: 'pro-golf-score', resultId: 'pro-golf-wager-result' };
-  if (currentGameId === 'rainline') return { state: rainlineState, scoreId: 'rainline-score', resultId: 'rainline-wager-result' };
+  if (currentGameId === 'pro-golf') return { state: proGolfState, scoreId: 'pro-golf-score', resultId: 'pro-golf-wager-result', timeoutMs: MATCH_TIMEOUT_MS };
+  if (currentGameId === 'rainline') return { state: rainlineState, scoreId: 'rainline-score', resultId: 'rainline-wager-result', timeoutMs: RAINLINE_MATCH_TIMEOUT_MS };
   return null;
 }
 
-async function submitTimedOutMatch(completionMessage = 'Time expired. Your latest recorded score was submitted.') {
+async function submitTimedOutMatch(completionMessage = 'Time expired. Your latest recorded score was submitted.', scoreOverride = null) {
   const active = activeTimedMatch();
   const state = active?.state;
   if (timedMatchSubmitting || !state?.inWager || !state.matchId || !state.playerSlot) return;
   timedMatchSubmitting = true;
   try {
-    let score = Number(document.getElementById(active.scoreId)?.textContent);
-    try {
-      score = await requestCurrentGameScore();
-    } catch (_) {
-      // Fall back to the score shown by the hub if the iframe cannot respond.
+    let score = Number.isSafeInteger(scoreOverride) && scoreOverride >= 0
+      ? scoreOverride
+      : Number(document.getElementById(active.scoreId)?.textContent);
+    if (!Number.isSafeInteger(scoreOverride)) {
+      try {
+        score = await requestCurrentGameScore();
+      } catch (_) {
+        // Fall back to the score shown by the hub if the iframe cannot respond.
+      }
     }
     if (!Number.isSafeInteger(score) || score < 0) score = 0;
     await submitMatchScore(state.matchId, state.playerSlot, score, true);
@@ -2004,7 +2009,7 @@ function updateTimedMatchTimer(timerEl) {
   const enabled = Boolean(state?.inWager && state.matchStartedAt);
   timerEl.hidden = !enabled;
   if (!enabled) return;
-  const remaining = new Date(state.matchStartedAt).getTime() + MATCH_TIMEOUT_MS - Date.now();
+  const remaining = new Date(state.matchStartedAt).getTime() + (active?.timeoutMs || MATCH_TIMEOUT_MS) - Date.now();
   timerEl.textContent = remaining > 0 ? `Time ${formatMatchClock(remaining)}` : 'Time expired';
   timerEl.classList.toggle('play-timer-expired', remaining <= 30000);
   if (remaining <= 0) void submitTimedOutMatch();
@@ -3866,7 +3871,7 @@ function mountRainline() {
           allow="autoplay"
         ></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Drift for 90 seconds on the same seed-selected map as your opponent. Rotate your phone to landscape. Use Gas, Brake, steering, Drift, and Nitro. Damage removes points and hard crashes lose the active drift.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Cross the finish line on the same seed-selected map as your opponent. You have up to 5 minutes; timeout submits your current drift score. Rotate your phone to landscape. Use Gas, Brake, steering, Drift, and Nitro. Damage removes points and hard crashes lose the active drift.</div>
       <div class="small-text" id="rainline-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="rainline-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>
@@ -3884,16 +3889,30 @@ function mountRainline() {
 
   if (rainlineMessageHandler) window.removeEventListener("message", rainlineMessageHandler);
   rainlineMessageHandler = (event) => {
-    if (!event.data || !['rainline-progress', 'rainline-gameover'].includes(event.data.type)) return;
+    if (!event.data || !['rainline-started', 'rainline-progress', 'rainline-gameover'].includes(event.data.type)) return;
     const iframe = document.getElementById("rainline-iframe");
     if (!iframe || event.source !== iframe.contentWindow) return;
     if (rainlineState?.inWager && event.data.seed !== String(rainlineState.matchId)) return;
+    if (event.data.type === 'rainline-started') {
+      if (rainlineState?.inWager) rainlineState.matchStartedAt = new Date().toISOString();
+      return;
+    }
     const score = event.data.score;
     if (!Number.isSafeInteger(score) || score < 0 || score > 5000000) return;
     const scoreEl = document.getElementById("rainline-score");
     if (scoreEl) scoreEl.textContent = String(score);
     handleRainlineProgress(score);
-    if (event.data.type === 'rainline-gameover') void submitTimedOutMatch('Finished. Your total drift score was submitted.');
+    if (event.data.type === 'rainline-gameover') {
+      if (rainlineState?.inWager) {
+        const message = event.data.reason === 'timeout'
+          ? 'Time expired. Your current drift score was submitted.'
+          : 'Finished. Your total drift score was submitted.';
+        void submitTimedOutMatch(message, score);
+      } else {
+        const resultEl = document.getElementById("rainline-wager-result");
+        if (resultEl) resultEl.textContent = `${event.data.reason === 'timeout' ? 'Time expired' : 'Finished'} · Final score ${score}.`;
+      }
+    }
   };
   window.addEventListener("message", rainlineMessageHandler);
 

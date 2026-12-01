@@ -43,6 +43,11 @@ export const TRACK_LOOK = {
   dashMetres: 6,
   kerbRise: 0.07,
   kerbStripeMetres: 5,
+  finishDepth: 4,
+  gateHeight: 5.4,
+  gateBoardHeight: 1.4,
+  gateBoardDepth: 0.35,
+  gatePostRadius: 0.12,
 } as const;
 
 function strip(track: Track, a: Edge, b: Edge, options: StripOptions): THREE.BufferGeometry {
@@ -152,12 +157,26 @@ export function buildTrackMeshes(track: Track, reflection: PlanarReflection): Tr
   }
 
   const start = sampleAt(track, 0);
-  const line = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 2), new THREE.MeshStandardMaterial({ map: checkerTexture(32, 4), roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, TRACK_LOOK.finishDepth), new THREE.MeshStandardMaterial({ map: checkerTexture(32, 4), roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   line.rotation.set(-Math.PI / 2, Math.atan2(start.tx, start.tz), 0, 'YXZ');
   line.position.set(start.x, TRACK_LOOK.overlayHeight, start.z);
   line.receiveShadow = true;
   group.add(line);
   overlays.push(line);
+
+  const gate = new THREE.Group();
+  const postMaterial = new THREE.MeshStandardMaterial({ color: 0xb9bab4, roughness: 0.45, metalness: 0.35 });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(wall * 2 + TRACK_LOOK.wallThickness, TRACK_LOOK.gateBoardHeight, TRACK_LOOK.gateBoardDepth), new THREE.MeshStandardMaterial({ map: checkerTexture(32, 4), roughness: 0.5 }));
+  board.position.y = TRACK_LOOK.gateHeight;
+  gate.add(board);
+  for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(TRACK_LOOK.gatePostRadius, TRACK_LOOK.gatePostRadius, TRACK_LOOK.gateHeight, 8), postMaterial);
+    post.position.set(side * wall, TRACK_LOOK.gateHeight / 2, 0);
+    gate.add(post);
+  }
+  gate.rotation.y = Math.atan2(start.tx, start.tz);
+  gate.position.set(start.x, 0, start.z);
+  group.add(gate);
 
   return { group, overlays, road };
 }

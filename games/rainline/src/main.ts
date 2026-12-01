@@ -47,7 +47,7 @@ const PERF_READOUT_SECONDS = 0.5;
 const ARCADE = {
   qualityLevel: 4,
   rainStrength: 0,
-  durationSeconds: 90,
+  timeLimitSeconds: 300,
 } as const;
 const FIXED_LOOK = { pixelsX: 0, pixelsY: 0, back: false, backKey: false } as const;
 const MEME = {
@@ -301,6 +301,7 @@ async function boot(): Promise<void> {
     mode = 'countdown';
     postedScore = -1;
     arcadeSeconds = 0;
+    arcadePost({ type: 'rainline-started', seed: arcade.seed, track: info.id, version: 1 });
     postArcadeScore();
     countdown = COUNTDOWN_SECONDS;
     countdownShown = COUNTDOWN_SECONDS + 1;
@@ -311,15 +312,17 @@ async function boot(): Promise<void> {
     if (!arcade.embedded) audio.music(rider ? 'meme' : 'race');
   }
 
-  function finishArcadeRun(): void {
+  function finishArcadeRun(reason: 'finish' | 'timeout', lapSeconds: number | null): void {
     if (mode !== 'racing') return;
     mode = 'finished';
     hud.setMode('finished');
     const score = arcadeScore();
     postedScore = score;
-    hud.toast(`Finished · ${score}`, 'best');
+    const heading = reason === 'finish' ? 'Finished' : 'Time expired';
+    const detail = lapSeconds === null ? 'Your current score was submitted' : `Finish ${formatLapTime(lapSeconds)} · score submitted`;
+    hud.finish(heading, score, detail);
     arcadePost({ type: 'rainline-progress', score, seed: arcade.seed, track: info.id, version: 1 });
-    arcadePost({ type: 'rainline-gameover', score, seed: arcade.seed, track: info.id, version: 1 });
+    arcadePost({ type: 'rainline-gameover', score, reason, seed: arcade.seed, track: info.id, version: 1 });
   }
 
   function advance(): void {
@@ -514,10 +517,15 @@ async function boot(): Promise<void> {
 
     const raceEvent = stepRace(race, car.distance, track.length, STEP);
     if (raceEvent?.kind === 'lap') {
-      const repaired = car.damage > 0 || debris.count > 0;
-      mend();
-      audio.play(raceEvent.best ? 'best-lap' : 'lap-complete', 0.8);
-      hud.toast(`${raceEvent.best ? 'Best lap' : 'Lap'}  ${formatLapTime(raceEvent.seconds)}${repaired ? '  ·  repaired' : ''}`, raceEvent.best ? 'best' : 'good');
+      if (arcade.embedded) {
+        audio.play(raceEvent.best ? 'best-lap' : 'lap-complete', 0.8);
+        finishArcadeRun('finish', raceEvent.seconds);
+      } else {
+        const repaired = car.damage > 0 || debris.count > 0;
+        mend();
+        audio.play(raceEvent.best ? 'best-lap' : 'lap-complete', 0.8);
+        hud.toast(`${raceEvent.best ? 'Best lap' : 'Lap'}  ${formatLapTime(raceEvent.seconds)}${repaired ? '  ·  repaired' : ''}`, raceEvent.best ? 'best' : 'good');
+      }
     }
   }
 
@@ -669,7 +677,7 @@ async function boot(): Promise<void> {
     if (mode === 'racing') {
       if (arcade.embedded) {
         arcadeSeconds += dt;
-        if (arcadeSeconds >= ARCADE.durationSeconds) finishArcadeRun();
+        if (arcadeSeconds >= ARCADE.timeLimitSeconds) finishArcadeRun('timeout', null);
       }
       accumulator += dt;
       let steps = 0;
@@ -734,6 +742,8 @@ async function boot(): Promise<void> {
       damage: car.damage,
       lap: race.lap,
       lapSeconds: race.lapSeconds,
+      elapsedSeconds: arcadeSeconds,
+      remainingSeconds: arcade.embedded ? Math.max(0, ARCADE.timeLimitSeconds - arcadeSeconds) : null,
       lastLap: race.lastLap,
       bestLap: race.bestLap,
       driftPoints: drift.current,

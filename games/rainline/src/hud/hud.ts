@@ -27,6 +27,8 @@ export interface HudView {
   readonly damage: number;
   readonly lap: number;
   readonly lapSeconds: number;
+  readonly elapsedSeconds: number;
+  readonly remainingSeconds: number | null;
   readonly lastLap: number | null;
   readonly bestLap: number | null;
   readonly driftPoints: number;
@@ -45,6 +47,7 @@ export interface Hud {
   update(view: HudView, dt: number): void;
   countdown(text: string): void;
   toast(text: string, tone: ToastTone): void;
+  finish(title: string, score: number, detail: string): void;
   driftBanked(): void;
   driftFailed(): void;
   readonly audio: AudioSetting;
@@ -112,8 +115,8 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
 
   const lap = make('div', 'panel lap');
   const lapNumber = createSwapText('lap-number', '1');
-  const lapHead = make('div', 'label', 'Lap ');
-  lapHead.append(lapNumber.element);
+  const lapHead = make('div', 'label', tracks.embedded ? 'Time' : 'Lap ');
+  if (!tracks.embedded) lapHead.append(lapNumber.element);
   const lapNow = make('div', 'now', formatLapTime(0));
   const lapRows = make('div', 'rows');
   const lapLast = createSwapText('lap-time', formatLapTime(null)), lapBest = createSwapText('lap-time', formatLapTime(null));
@@ -134,6 +137,11 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
 
   const toast = createSwapText('toast');
   const countdown = createSwapText('countdown');
+  const finish = make('section', 'finish');
+  const finishTitle = make('h2', 'finish-title', 'Finished');
+  const finishScore = make('div', 'finish-score', '0');
+  const finishDetail = make('div', 'finish-detail', '');
+  finish.append(make('div', 'label', 'Race result'), finishTitle, finishScore, finishDetail);
 
   const speedo = make('div', 'panel speedo');
   const speedRow = make('div', 'row');
@@ -157,8 +165,9 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
   const perfSize = make('span', 'size', '');
   perf.append(perfFps, perfQuality.element, perfSize);
 
-  root.append(shade, lobby, lap, score, drift, toast.element, countdown.element, speedo, audio.element, perf, curtain);
+  root.append(shade, lobby, lap, score, drift, toast.element, countdown.element, finish, speedo, audio.element, perf, curtain);
   if (tracks.embedded) {
+    root.dataset['embedded'] = 'yes';
     const rotate = make('div', 'rotate');
     rotate.append(make('div', 'rotate-icon', '⟳'), make('div', 'rotate-title', 'Rotate your phone'), make('div', 'rotate-subtitle', 'Landscape is required to race'));
     root.append(rotate);
@@ -204,7 +213,7 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
       gear.set(view.reversing ? 'R' : String(view.gear + 1));
       boostBar.classList.toggle('firing', view.boosting);
       lapNumber.set(String(Math.max(1, view.lap)));
-      lapNow.textContent = formatLapTime(view.lapSeconds);
+      lapNow.textContent = formatLapTime(view.remainingSeconds ?? view.lapSeconds);
       lapLast.set(formatLapTime(view.lastLap));
       lapBest.set(formatLapTime(view.bestLap));
       total.textContent = Math.max(0, Math.round(totalSpring.x)).toLocaleString('en-US');
@@ -225,6 +234,11 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
       toast.set(text);
       window.clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => toast.set(''), TOAST_SECONDS * 1000);
+    },
+    finish(title, scoreValue, detail) {
+      finishTitle.textContent = title;
+      finishScore.textContent = scoreValue.toLocaleString('en-US');
+      finishDetail.textContent = detail;
     },
     driftBanked() {
       pulse(total, [{ transform: 'scale(1.35)', color: '#7dffb0' }, { transform: 'scale(1)', color: '#f3f6fb' }]);
