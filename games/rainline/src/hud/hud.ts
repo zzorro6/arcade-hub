@@ -63,6 +63,9 @@ const KEYS: readonly (readonly [string, string])[] = [
 
 const LOOK_BACK_KEYS: readonly (readonly [string, string])[] = [['Right click / C', 'Look back']];
 const KICK_KEYS: readonly (readonly [string, string])[] = [['Z', 'Kick left'], ['C', 'Kick right'], ['Right click', 'Look back']];
+const EMBEDDED_KEYS: readonly (readonly [string, string])[] = [
+  ['W / ↑', 'Throttle'], ['S / ↓', 'Brake'], ['A D / ← →', 'Steer'], ['Space', 'Handbrake'], ['Shift', 'Nitro'], ['M', 'Mute'],
+];
 
 const TOAST_SECONDS = 2.2;
 const COUNTDOWN_SECONDS = 0.9;
@@ -95,7 +98,8 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
   const startLabel = createSwapText('start-label', 'Loading');
   start.append(startLabel.element);
   const keys = make('ul', 'keys');
-  for (const [key, action] of [...KEYS, ...(tracks.kicks ? KICK_KEYS : LOOK_BACK_KEYS)]) {
+  const keyList = tracks.embedded ? EMBEDDED_KEYS : [...KEYS, ...(tracks.kicks ? KICK_KEYS : LOOK_BACK_KEYS)];
+  for (const [key, action] of keyList) {
     const item = document.createElement('li');
     item.append(make('b', '', key), action);
     keys.append(item);
@@ -145,8 +149,8 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
   speedo.append(speedRow, rpmBar, make('div', 'label', 'Nitro'), boostBar, make('div', 'label', 'Damage'), damageBar);
 
   const audio = createAudioControl(localStorageOrNull());
-  const quality = createQualityControl(localStorageOrNull(), QUALITY_TIERS.map((tier) => tier.name), defaultQuality(window.matchMedia('(pointer: coarse)').matches));
-  audio.element.append(quality.element);
+  const quality = createQualityControl(localStorageOrNull(), QUALITY_TIERS.map((tier) => tier.name), defaultQuality(coarsePointer));
+  if (!tracks.embedded) audio.element.append(quality.element);
   const perf = make('div', 'perf');
   const perfFps = make('span', 'fps', '-- fps');
   const perfQuality = createSwapText('quality', '');

@@ -48,6 +48,7 @@ const ARCADE = {
   qualityLevel: 4,
   rainStrength: 0,
 } as const;
+const FIXED_LOOK = { pixelsX: 0, pixelsY: 0, back: false, backKey: false } as const;
 const MEME = {
   cheers: ['YEET', 'BONK', 'SEE YA', 'GET DAMMED', 'TIMBER', 'BEAVER KICK'],
   names: { car: 'car', van: 'van', truck: 'truck', bus: 'BUS' },
@@ -614,7 +615,7 @@ async function boot(): Promise<void> {
       portal.raceEnded();
     }
     if (controls.consume('KeyM')) hud.toast(hud.toggleMute().muted ? 'Muted' : 'Sound on', 'good');
-    if (controls.consume('KeyH')) audio.play('horn', 0.7);
+    if (!arcade.embedded && controls.consume('KeyH')) audio.play('horn', 0.7);
     const kickLeft = controls.consume('KeyZ'), kickRight = controls.consume('KeyC');
     if (mode === 'racing' && kickLeft) kick(1);
     if (mode === 'racing' && kickRight) kick(-1);
@@ -623,7 +624,7 @@ async function boot(): Promise<void> {
       captureKickDue = CAPTURE.kickEverySeconds;
       kick(Math.random() < 0.5 ? 1 : -1);
     }
-    if (controls.consume('KeyG')) cycleQuality();
+    if (!arcade.embedded && controls.consume('KeyG')) cycleQuality();
     if (!arcade.embedded && controls.consume('KeyT')) {
       rainTarget = rainTarget > 0.5 ? 0 : 1;
       hud.toast(rainTarget > 0.5 ? 'Rain' : 'Clearing up', 'good');
@@ -694,9 +695,9 @@ async function boot(): Promise<void> {
     const shelter = venue.update({ x, z, yaw, trackIndex: car.trackIndex, viewportWidth: drawn.width, viewportHeight: drawn.height });
     stage.setExposure(sky.exposure);
     stage.setLensDrops(rainStrength * (1 - shelter));
-    const looking = controls.look();
-    if (mode === 'racing') camera.turn(looking.pixelsX, looking.pixelsY);
-    camera.lookBack(mode === 'racing' && (looking.back || (!rider && looking.backKey)));
+    const looking = arcade.embedded ? FIXED_LOOK : controls.look();
+    if (!arcade.embedded && mode === 'racing') camera.turn(looking.pixelsX, looking.pixelsY);
+    camera.lookBack(!arcade.embedded && mode === 'racing' && (looking.back || (!rider && looking.backKey)));
     if (mode === 'racing' && car.boosting) camera.shake(dt * 0.9);
     camera.update(stage.camera, car, x, z, yaw, dt);
     stage.camera.updateMatrixWorld();
