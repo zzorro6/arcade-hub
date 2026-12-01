@@ -36,7 +36,7 @@ const KICKS: readonly TouchButton[] = [
 ];
 
 export const touchLayout = (kicks: boolean, menu = true): readonly TouchButton[] => {
-  const driving = menu ? DRIVING : DRIVING.filter((button) => button.cluster !== 'menu' && button.code !== 'ShiftLeft');
+  const driving = menu ? DRIVING : DRIVING.filter((button) => button.cluster !== 'menu' && button.code !== 'ShiftLeft' && button.code !== 'ArrowDown');
   return kicks ? [...driving, ...KICKS] : driving;
 };
 
@@ -56,11 +56,12 @@ export function createTouchControls(target: TouchTarget, kicks: boolean, menu = 
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `touch-button ${spec.size}`;
-    button.textContent = !menu && spec.code === 'ArrowUp' ? 'Gas\n↑ Nitro' : spec.label;
-    button.setAttribute('aria-label', !menu && spec.code === 'ArrowUp' ? 'Gas, swipe up for nitro' : spec.label);
+    button.textContent = !menu && spec.code === 'ArrowUp' ? 'Gas\n↑ Nitro\n↓ Brake' : (!menu && spec.code === 'Space' ? 'Handbrake' : spec.label);
+    button.setAttribute('aria-label', !menu && spec.code === 'ArrowUp' ? 'Gas, swipe up for nitro, swipe down to brake' : spec.label);
     const pointers = new Set<number>();
     const pointerStarts = new Map<number, number>();
     const nitroPointers = new Set<number>();
+    const brakePointers = new Set<number>();
     const press = (event: PointerEvent): void => {
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
@@ -76,18 +77,26 @@ export function createTouchControls(target: TouchTarget, kicks: boolean, menu = 
       if (menu || spec.code !== 'ArrowUp') return;
       const startY = pointerStarts.get(event.pointerId);
       if (startY === undefined) return;
-      if (!nitroPointers.has(event.pointerId) && startY - event.clientY >= TOUCH.nitroSwipePixels) {
+      const swipe = startY - event.clientY;
+      const wantsNitro = swipe >= TOUCH.nitroSwipePixels;
+      const wantsBrake = swipe <= -TOUCH.nitroSwipePixels;
+      if (wantsNitro && !nitroPointers.has(event.pointerId)) {
         nitroPointers.add(event.pointerId);
         target.hold('ShiftLeft');
-        button.classList.add('nitro');
-      }
+      } else if (!wantsNitro && nitroPointers.delete(event.pointerId)) target.release('ShiftLeft');
+      if (wantsBrake && !brakePointers.has(event.pointerId)) {
+        brakePointers.add(event.pointerId);
+        target.hold('ArrowDown');
+      } else if (!wantsBrake && brakePointers.delete(event.pointerId)) target.release('ArrowDown');
+      button.classList.toggle('nitro', nitroPointers.size > 0);
+      button.classList.toggle('brake', brakePointers.size > 0);
     };
     const lift = (event: PointerEvent): void => {
       pointerStarts.delete(event.pointerId);
-      if (nitroPointers.delete(event.pointerId)) {
-        target.release('ShiftLeft');
-        if (nitroPointers.size === 0) button.classList.remove('nitro');
-      }
+      if (nitroPointers.delete(event.pointerId)) target.release('ShiftLeft');
+      if (brakePointers.delete(event.pointerId)) target.release('ArrowDown');
+      button.classList.toggle('nitro', nitroPointers.size > 0);
+      button.classList.toggle('brake', brakePointers.size > 0);
       if (!pointers.delete(event.pointerId) || pointers.size > 0) return;
       if (spec.action === 'hold') target.release(spec.code);
       button.classList.remove('down');

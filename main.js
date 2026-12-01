@@ -7254,7 +7254,10 @@ function mountSpeedDash() {
 }
 
 // --- Init ---
-loadCurrentUser();
+const appLoader = document.getElementById('app-loader');
+void loadCurrentUser().finally(() => {
+  window.setTimeout(() => appLoader?.classList.add('app-loader--hidden'), 350);
+});
 
 // Collapse the account card to just the balance once the page scrolls.
 const topbarEl = document.querySelector(".topbar");

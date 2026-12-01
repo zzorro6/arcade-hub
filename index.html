@@ -23,6 +23,13 @@
   <script defer src="pwa-install.js"></script>
 </head>
 <body onunload="handleFlappyPageExit()" onvisibilitychange="handleFlappyPageExit()">
+  <div id="app-loader" aria-hidden="true">
+    <div class="app-loader-card">
+      <div class="app-loader-logo">Arcade Hub</div>
+      <div class="app-loader-subtitle">Loading tournaments</div>
+      <div class="app-loader-bar"><span></span></div>
+    </div>
+  </div>
   <div id="app">
     <header class="topbar">
       <h1 class="logo">Arcade Hub</h1>

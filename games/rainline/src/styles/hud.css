@@ -413,6 +413,7 @@ html, body {
 }
 
 .hud[data-mode='finished'] .finish { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+.hud[data-mode='finished'] .speedo { opacity: 0; transform: translateY(14px) scale(0.96); }
 .finish-title { margin: 0; font-size: 34px; font-weight: 900; font-style: italic; letter-spacing: 0.1em; text-transform: uppercase; color: var(--amber); }
 .finish-score { font-size: 58px; line-height: 1; font-weight: 900; font-style: italic; }
 .finish-detail { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); text-align: center; }
@@ -574,6 +575,7 @@ html, body {
 .touch-cluster.menu .touch-button { min-width: 0; height: 38px; font-size: 12px; }
 .touch-button.down { transform: scale(0.92); background: rgba(255, 255, 255, 0.22); }
 .touch-button.nitro { background: rgba(98, 228, 255, 0.28); }
+.touch-button.brake { background: rgba(255, 106, 97, 0.28); }
 
 @media (pointer: coarse) {
   .touch { display: block; }
