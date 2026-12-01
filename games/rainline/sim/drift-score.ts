@@ -7,12 +7,14 @@ export interface DriftScore {
   seconds: number;
   grace: number;
   damage: number;
+  furthestDistance: number;
 }
 
 export interface DriftSample {
   readonly slip: number;
   readonly speed: number;
   readonly forwardSpeed: number;
+  readonly distance: number;
   readonly onRoad: boolean;
   readonly impact: number;
   readonly damage: number;
@@ -36,7 +38,7 @@ export const DRIFT_SCORE = {
   damagePointLoss: 0.5,
 } as const;
 
-export const createDriftScore = (): DriftScore => ({ current: 0, multiplier: 1, total: 0, best: 0, active: false, seconds: 0, grace: 0, damage: 0 });
+export const createDriftScore = (): DriftScore => ({ current: 0, multiplier: 1, total: 0, best: 0, active: false, seconds: 0, grace: 0, damage: 0, furthestDistance: Number.NEGATIVE_INFINITY });
 
 function endRun(score: DriftScore): void {
   score.current = 0;
@@ -61,7 +63,9 @@ export function stepDriftScore(score: DriftScore, sample: DriftSample, dt: numbe
     endRun(score);
     return { kind: 'fail', lost };
   }
-  const sliding = Math.abs(sample.slip) > DRIFT_SCORE.minSlip && sample.forwardSpeed > DRIFT_SCORE.minForwardSpeed && sample.speed > DRIFT_SCORE.minSpeed && sample.onRoad;
+  const advancing = sample.distance > score.furthestDistance;
+  score.furthestDistance = Math.max(score.furthestDistance, sample.distance);
+  const sliding = advancing && Math.abs(sample.slip) > DRIFT_SCORE.minSlip && sample.forwardSpeed > DRIFT_SCORE.minForwardSpeed && sample.speed > DRIFT_SCORE.minSpeed && sample.onRoad;
   if (sliding) {
     const started = !score.active;
     score.active = true;

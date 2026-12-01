@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import { createDriftScore, DRIFT_SCORE, stepDriftScore, type DriftEvent, type DriftSample } from './drift-score.ts';
 
 const DT = 1 / 120;
-const SLIDE: DriftSample = { slip: 0.6, speed: 25, forwardSpeed: 25, onRoad: true, impact: 0, damage: 0 };
-const STRAIGHT: DriftSample = { slip: 0, speed: 25, forwardSpeed: 25, onRoad: true, impact: 0, damage: 0 };
+const SLIDE: DriftSample = { slip: 0.6, speed: 25, forwardSpeed: 25, distance: 100, onRoad: true, impact: 0, damage: 0 };
+const STRAIGHT: DriftSample = { slip: 0, speed: 25, forwardSpeed: 25, distance: 100, onRoad: true, impact: 0, damage: 0 };
 
 function run(score: ReturnType<typeof createDriftScore>, sample: DriftSample, seconds: number): DriftEvent[] {
   const events: DriftEvent[] = [];
   for (let i = 0; i < Math.round(seconds / DT); i++) {
-    const event = stepDriftScore(score, sample, DT);
+    const event = stepDriftScore(score, { ...sample, distance: sample.distance + i * 0.1 }, DT);
     if (event) events.push(event);
   }
   return events;
@@ -31,8 +31,8 @@ test('a slide scores, raises the multiplier, and banks after the grace period', 
 test('linking two slides inside the grace period keeps one run', () => {
   const score = createDriftScore();
   run(score, SLIDE, 1);
-  assert.deepEqual(run(score, STRAIGHT, DRIFT_SCORE.graceSeconds * 0.5), []);
-  assert.equal(run(score, SLIDE, 1).some((e) => e.kind === 'start'), false);
+  assert.deepEqual(run(score, { ...STRAIGHT, distance: 112 }, DRIFT_SCORE.graceSeconds * 0.5), []);
+  assert.equal(run(score, { ...SLIDE, distance: 112 }, 1).some((e) => e.kind === 'start'), false);
   assert.equal(score.total, 0);
 });
 
@@ -55,6 +55,18 @@ test('spinning or driving backwards does not score', () => {
   assert.deepEqual(run(score, { ...SLIDE, forwardSpeed: 2 }, 2), []);
   assert.deepEqual(run(score, { ...SLIDE, forwardSpeed: -12 }, 2), []);
   assert.equal(score.total, 0);
+});
+
+test('points resume only after passing the furthest distance reached', () => {
+  const score = createDriftScore();
+  run(score, SLIDE, 0.5);
+  const before = score.current;
+  assert.deepEqual(run(score, { ...SLIDE, distance: 90 }, 0.3), []);
+  assert.equal(score.current, before);
+  assert.deepEqual(run(score, { ...SLIDE, distance: 100 }, 0.3), []);
+  assert.equal(score.current, before);
+  run(score, { ...SLIDE, distance: 106 }, 0.3);
+  assert.ok(score.current > before);
 });
 
 test('damage removes a share of banked and active points', () => {

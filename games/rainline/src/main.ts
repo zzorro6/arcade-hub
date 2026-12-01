@@ -338,7 +338,6 @@ async function boot(): Promise<void> {
     window.setTimeout(() => window.location.assign(destination), springSeconds(UI_SPRINGS.smooth) * 1000);
   });
   hud.onHover(() => audio.play('ui-hover', 0.5));
-  await stage.warmup();
   hud.setReady();
   void portalStarted.then(() => portal.ready());
   const capture = captureModeOf(window.location.search);
@@ -620,7 +619,8 @@ async function boot(): Promise<void> {
 
     const parked = capture === 'wreck' && seconds > CAPTURE.wreckParkSeconds;
     if (parked) camera.setMode('orbit', car);
-    const input = parked ? { ...IDLE_INPUT, brake: car.forwardSpeed > 0.5 ? 1 : 0 } : capture === 'cruise' ? cruiseInput(car.lateral, wrapAngle(car.yaw - Math.atan2(sampleAt(track, car.trackIndex).tx, sampleAt(track, car.trackIndex).tz))) : capture ? captureInput(seconds) : controls.read();
+    const readInput = parked ? { ...IDLE_INPUT, brake: car.forwardSpeed > 0.5 ? 1 : 0 } : capture === 'cruise' ? cruiseInput(car.lateral, wrapAngle(car.yaw - Math.atan2(sampleAt(track, car.trackIndex).tx, sampleAt(track, car.trackIndex).tz))) : capture ? captureInput(seconds) : controls.read();
+    const input = arcade.embedded && car.forwardSpeed <= 0 ? { ...readInput, brake: 0 } : readInput;
     if (controls.consume('Enter')) advance();
     const escape = controls.consume('Escape'), menu = controls.consume('KeyP');
     if (!arcade.embedded && (escape || menu) && (mode === 'racing' || mode === 'countdown')) {

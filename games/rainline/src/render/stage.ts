@@ -49,7 +49,6 @@ export interface Stage {
   setSaturation(saturation: number): void;
   applyTier(tier: QualityTier): void;
   drawnSize(): { width: number; height: number };
-  warmup(): Promise<void>;
   render(deltaSeconds: number): void;
 }
 
@@ -149,10 +148,6 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     applyTier,
     drawnSize() {
       return { width: Math.round(window.innerWidth * pixelRatio), height: Math.round(window.innerHeight * pixelRatio) };
-    },
-    async warmup() {
-      renderer.compile(scene, camera);
-      renderFrame(0);
     },
     render: renderFrame,
   };
