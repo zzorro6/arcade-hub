@@ -1,5 +1,5 @@
 import { localAssets } from '../local-assets.ts';
-import { ALL_SOUNDS, engineMix, LOBBY_MUSIC, LOOP_SOUNDS, MEME_MUSIC, RACE_MUSIC, soundUrls, type LoopSound, type MusicSound, type ShotSound, type SoundName } from './sounds.ts';
+import { ALL_SOUNDS, engineMix, LOBBY_MUSIC, LOOP_SOUNDS, MEME_MUSIC, MUSIC_SOUNDS, RACE_MUSIC, soundUrls, type LoopSound, type MusicSound, type ShotSound, type SoundName } from './sounds.ts';
 
 export const MIX = {
   master: 0.85,
@@ -34,6 +34,10 @@ export interface AudioFrame {
   readonly rain: number;
 }
 
+export interface AudioOptions {
+  readonly music: boolean;
+}
+
 export interface GameAudio {
   unlock(): void;
   frame(frame: AudioFrame): void;
@@ -57,8 +61,9 @@ interface Rig {
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+const MUSIC: ReadonlySet<SoundName> = new Set(MUSIC_SOUNDS);
 
-export function createAudio(): GameAudio {
+export function createAudio(options: AudioOptions = { music: true }): GameAudio {
   const buffers = new Map<SoundName, AudioBuffer>();
   const loops = new Map<LoopSound, LoopVoice>();
   const lastPlayed = new Map<ShotSound, number>();
@@ -108,7 +113,7 @@ export function createAudio(): GameAudio {
   function applyMusic(): void {
     if (!rig || !loaded) return;
     const active = rig;
-    const candidates = mood === 'lobby' ? LOBBY_MUSIC : mood === 'race' ? RACE_MUSIC : mood === 'meme' ? MEME_MUSIC : [];
+    const candidates = options.music ? mood === 'lobby' ? LOBBY_MUSIC : mood === 'race' ? RACE_MUSIC : mood === 'meme' ? MEME_MUSIC : [] : [];
     const available = candidates.filter((name) => buffers.has(name));
     const wanted = available.length > 0 ? available[mood === 'race' || mood === 'meme' ? raceTurn % available.length : 0] ?? null : null;
     if (playing && playing.name === wanted) return;
@@ -132,7 +137,8 @@ export function createAudio(): GameAudio {
 
   async function boot(active: Rig): Promise<void> {
     const local = (await localAssets()).sounds;
-    await Promise.all(ALL_SOUNDS.map((name) => load(active.context, name, local)));
+    const wanted = options.music ? ALL_SOUNDS : ALL_SOUNDS.filter((name) => !MUSIC.has(name));
+    await Promise.all(wanted.map((name) => load(active.context, name, local)));
     for (const name of LOOP_SOUNDS) {
       const voice = startLoop(active, name, name === 'rain-loop' || name === 'rain-heavy-loop' || name === 'wind-loop' ? active.ambience : active.sfx);
       if (voice) loops.set(name, voice);

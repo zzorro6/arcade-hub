@@ -45,7 +45,7 @@ const DRY_WETNESS = 0.12;
 const CAMERA_WALL_MARGIN = 1;
 const PERF_READOUT_SECONDS = 0.5;
 const ARCADE = {
-  qualityLevel: 2,
+  qualityLevel: 4,
   rainStrength: 0,
 } as const;
 const MEME = {
@@ -132,7 +132,7 @@ async function boot(): Promise<void> {
   const stage = createStage(element('#game', HTMLCanvasElement));
   const controls = createControls(window);
   element('#hud', HTMLDivElement).append(createTouchControls(controls, info.id === 'beaver', !arcade.embedded));
-  const audio = createAudio();
+  const audio = createAudio({ music: !arcade.embedded });
   window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
   window.addEventListener('keydown', () => audio.unlock(), { once: true });
   const venue = info.traffic === 'none' ? buildCityVenue(info, stage) : buildCoastVenue(info, stage);
@@ -290,7 +290,7 @@ async function boot(): Promise<void> {
     mend();
     hud.setMode('lobby');
     camera.setMode('orbit', car);
-    audio.music('lobby');
+    if (!arcade.embedded) audio.music('lobby');
     for (let i = 0; i < carVisual.wheels.length; i++) skids.lift(i);
   }
 
@@ -304,7 +304,7 @@ async function boot(): Promise<void> {
     camera.setMode('chase', car);
     audio.play('ui-start');
     audio.play('engine-start', 0.8);
-    audio.music(rider ? 'meme' : 'race');
+    if (!arcade.embedded) audio.music(rider ? 'meme' : 'race');
   }
 
   function advance(): void {
