@@ -220,6 +220,12 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal(cancelledLobby.current_players, 0);
   });
 
+  await t.test('Rainline cash entry is accepted by the match RPC', async () => {
+    const [join] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('rainline',1) AS result"));
+    assert.equal(join.result.game_id, 'rainline');
+    assert.equal(join.result.player1_id, winner);
+  });
+
   await t.test('a second player can join after the first score is submitted', async () => {
     const [firstJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('pro-golf',1) AS result"));
     const matchId = firstJoin.result.id;

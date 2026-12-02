@@ -792,4 +792,11 @@ async function boot(): Promise<void> {
   arcadePost({ type: 'rainline-ready', seed: arcade.seed, track: info.id, version: 1 });
 }
 
-void boot();
+void boot().catch((error: unknown) => {
+  console.error(error);
+  const arcade = arcadeConfig(window.location.search);
+  if (arcade.embedded && window.parent !== window) {
+    const message = error instanceof Error ? error.message : 'The race failed to load';
+    window.parent.postMessage({ type: 'rainline-error', seed: arcade.seed, message, version: 1 }, '*');
+  }
+});

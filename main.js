@@ -1913,6 +1913,8 @@ let rainlineMessageHandler = null;
 let rainlineBootTimer = null;
 let rainlineBootAttempts = 0;
 let rainlineReady = false;
+let rainlineVisibilityHandler = null;
+let rainlineHiddenAt = 0;
 let germsWagerMode = "cash"; // "coin" or "cash" (coin wagers hidden for now)
 const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "terminal", "ridgeline", "dockside", "crescent"];
 
@@ -3842,6 +3844,13 @@ async function handleProGolfGameOver(score) {
   }
 }
 
+function restartRainlineBoot() {
+  const iframe = document.getElementById('rainline-iframe');
+  if (!iframe || !iframe.src.includes('/games/rainline/dist/index.html')) return;
+  iframe.src = iframe.src;
+  armRainlineBootWatchdog(iframe);
+}
+
 function setRainlineLoading(message, retry = false) {
   const loading = document.getElementById('rainline-loading');
   if (!loading) return;
@@ -3854,12 +3863,8 @@ function setRainlineLoading(message, retry = false) {
       ${retry ? '<button type="button" class="btn btn-secondary" id="rainline-retry-load">Reload game</button>' : ''}
     </div>`;
   document.getElementById('rainline-retry-load')?.addEventListener('click', () => {
-    const iframe = document.getElementById('rainline-iframe');
-    if (iframe) {
-      rainlineBootAttempts = 0;
-      iframe.src = iframe.src;
-      armRainlineBootWatchdog(iframe);
-    }
+    rainlineBootAttempts = 0;
+    restartRainlineBoot();
   });
 }
 
@@ -3953,7 +3958,7 @@ function mountRainline() {
 
   if (rainlineMessageHandler) window.removeEventListener("message", rainlineMessageHandler);
   rainlineMessageHandler = (event) => {
-    if (!event.data || !['rainline-ready', 'rainline-started', 'rainline-progress', 'rainline-gameover', 'rainline-continue'].includes(event.data.type)) return;
+    if (!event.data || !['rainline-ready', 'rainline-error', 'rainline-started', 'rainline-progress', 'rainline-gameover', 'rainline-continue'].includes(event.data.type)) return;
     const iframe = document.getElementById("rainline-iframe");
     if (!iframe || event.source !== iframe.contentWindow) return;
     if (event.data.type === 'rainline-ready') {
@@ -3961,6 +3966,14 @@ function mountRainline() {
       return;
     }
     if (rainlineState?.inWager && event.data.seed !== String(rainlineState.matchId)) return;
+    if (event.data.type === 'rainline-error') {
+      if (rainlineBootAttempts === 0) {
+        rainlineBootAttempts++;
+        setRainlineLoading('The race hit a loading error. Retrying…');
+        restartRainlineBoot();
+      } else setRainlineLoading('The game could not finish loading.', true);
+      return;
+    }
     if (event.data.type === 'rainline-continue') {
       if (!rainlineState?.inWager) {
         exitGameFullscreen();
@@ -3993,6 +4006,18 @@ function mountRainline() {
     }
   };
   window.addEventListener("message", rainlineMessageHandler);
+  if (rainlineVisibilityHandler) document.removeEventListener('visibilitychange', rainlineVisibilityHandler);
+  rainlineVisibilityHandler = () => {
+    if (document.hidden) {
+      rainlineHiddenAt = Date.now();
+      return;
+    }
+    if (!rainlineReady && rainlineHiddenAt > 0 && Date.now() - rainlineHiddenAt > 1000) {
+      setRainlineLoading('Reloading the paused race load…');
+      restartRainlineBoot();
+    }
+  };
+  document.addEventListener('visibilitychange', rainlineVisibilityHandler);
 
   if (rainlineState?.inWager) {
     if (wagerBtn) wagerBtn.style.display = "none";
@@ -4157,9 +4182,14 @@ function stopAllGames() {
     window.removeEventListener("message", rainlineMessageHandler);
     rainlineMessageHandler = null;
   }
+  if (rainlineVisibilityHandler) {
+    document.removeEventListener('visibilitychange', rainlineVisibilityHandler);
+    rainlineVisibilityHandler = null;
+  }
   clearRainlineBootWatchdog();
   rainlineBootAttempts = 0;
   rainlineReady = false;
+  rainlineHiddenAt = 0;
   rainlineState = null;
 }
 

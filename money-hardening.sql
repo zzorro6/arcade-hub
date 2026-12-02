@@ -340,7 +340,7 @@ DECLARE
   v_match_id uuid;
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION 'Sign in to play' USING ERRCODE='42501'; END IF;
-  IF p_game_id NOT IN ('avoid-germs','night-shift','geometry-rush','color-rush','speed-minesweeper','pro-golf','flappy-race')
+  IF p_game_id NOT IN ('avoid-germs','night-shift','geometry-rush','color-rush','speed-minesweeper','pro-golf','rainline','flappy-race')
      OR p_entry NOT IN (0.50,1,2,5,10,20) THEN
     RAISE EXCEPTION 'Invalid cash match entry';
   END IF;
