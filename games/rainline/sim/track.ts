@@ -34,10 +34,10 @@ export interface TrackLayout {
   readonly spacing: number;
 }
 
-function driftLayout(rx: number, rz: number, second: number, third: number, phase: number): TrackLayout {
-  const points = Array.from({ length: 36 }, (_, i) => {
-    const angle = (i / 36) * Math.PI * 2;
-    const radius = 1 + second * Math.cos(angle * 2 + phase) + third * Math.cos(angle * 3 - phase);
+function driftLayout(rx: number, rz: number, second: number, third: number, fourth: number, phase: number): TrackLayout {
+  const points = Array.from({ length: 48 }, (_, i) => {
+    const angle = (i / 48) * Math.PI * 2;
+    const radius = 1 + second * Math.cos(angle * 2 + phase) + third * Math.cos(angle * 3 - phase) + fourth * Math.cos(angle * 4 + phase / 2);
     return [Math.round(Math.cos(angle) * rx * radius), Math.round(Math.sin(angle) * rz * radius)] as const;
   });
   return { points, halfWidth: 8, kerbWidth: 1.2, wallOffset: 12.5, spacing: 1 };
@@ -59,13 +59,13 @@ export const DUSK_CIRCUIT: TrackLayout = {
   spacing: 1,
 };
 
-export const HARBOR_RING = driftLayout(300, 220, 0.16, 0.1, 0.3);
-export const SWITCHBACK_LOOP = driftLayout(320, 190, 0.22, -0.14, 1.1);
-export const DISTRICT_LOOP = driftLayout(285, 215, -0.16, 0.18, 2.2);
-export const TERMINAL_LOOP = driftLayout(330, 180, 0.18, -0.2, 0.8);
-export const RIDGELINE_LOOP = driftLayout(310, 205, -0.22, -0.12, 1.8);
-export const DOCKSIDE_LOOP = driftLayout(275, 205, 0.24, 0.14, 2.8);
-export const CRESCENT_LOOP = driftLayout(305, 210, -0.16, 0.22, 0.1);
+export const HARBOR_RING = driftLayout(275, 190, 0.28, 0.16, 0.1, 0.3);
+export const SWITCHBACK_LOOP = driftLayout(285, 175, 0.28, -0.16, 0.1, 1.1);
+export const DISTRICT_LOOP = driftLayout(270, 195, -0.25, 0.2, 0.1, 2.2);
+export const TERMINAL_LOOP = driftLayout(295, 170, 0.28, -0.2, 0.12, 0.8);
+export const RIDGELINE_LOOP = driftLayout(280, 185, -0.28, -0.16, 0.1, 1.8);
+export const DOCKSIDE_LOOP = driftLayout(265, 190, 0.22, 0.16, 0.08, 2.8);
+export const CRESCENT_LOOP = driftLayout(285, 195, -0.26, 0.22, 0.1, 0.1);
 
 export const COAST_HIGHWAY: TrackLayout = {
   points: [
