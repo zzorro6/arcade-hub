@@ -789,6 +789,7 @@ async function boot(): Promise<void> {
   }
 
   requestAnimationFrame(frame);
+  arcadePost({ type: 'rainline-ready', seed: arcade.seed, track: info.id, version: 1 });
 }
 
 void boot();

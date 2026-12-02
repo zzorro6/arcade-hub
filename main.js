@@ -1910,6 +1910,9 @@ let proGolfState = null;
 let proGolfMessageHandler = null;
 let rainlineState = null;
 let rainlineMessageHandler = null;
+let rainlineBootTimer = null;
+let rainlineBootAttempts = 0;
+let rainlineReady = false;
 let germsWagerMode = "cash"; // "coin" or "cash" (coin wagers hidden for now)
 const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "terminal", "ridgeline", "dockside", "crescent"];
 
@@ -2059,6 +2062,7 @@ function unlockGameArea() {
       delete gameFrame.dataset.lockedSrc;
       if (gameFrame.src !== lockedSrc) gameFrame.src = lockedSrc;
     }
+    if (gameFrame.id === 'rainline-iframe') armRainlineBootWatchdog(gameFrame);
   }
   document.body.classList.add('immersive-play');
   const shell = document.getElementById('game-shell');
@@ -3838,8 +3842,60 @@ async function handleProGolfGameOver(score) {
   }
 }
 
+function setRainlineLoading(message, retry = false) {
+  const loading = document.getElementById('rainline-loading');
+  if (!loading) return;
+  loading.classList.add('active');
+  loading.innerHTML = `
+    <div class="rainline-loading-card">
+      <div class="rainline-loading-title">RAINLINE DRIFT</div>
+      <div class="rainline-loading-bar"><span></span></div>
+      <div class="rainline-loading-message">${escapeResultText(message)}</div>
+      ${retry ? '<button type="button" class="btn btn-secondary" id="rainline-retry-load">Reload game</button>' : ''}
+    </div>`;
+  document.getElementById('rainline-retry-load')?.addEventListener('click', () => {
+    const iframe = document.getElementById('rainline-iframe');
+    if (iframe) {
+      rainlineBootAttempts = 0;
+      iframe.src = iframe.src;
+      armRainlineBootWatchdog(iframe);
+    }
+  });
+}
+
+function clearRainlineBootWatchdog() {
+  if (rainlineBootTimer) clearTimeout(rainlineBootTimer);
+  rainlineBootTimer = null;
+}
+
+function armRainlineBootWatchdog(iframe) {
+  clearRainlineBootWatchdog();
+  if (!iframe || !iframe.src.includes('/games/rainline/dist/index.html')) return;
+  rainlineReady = false;
+  setRainlineLoading(rainlineBootAttempts > 0 ? 'Retrying the race load…' : 'Loading the track…');
+  const expectedSrc = iframe.src;
+  rainlineBootTimer = setTimeout(() => {
+    if (rainlineReady || !document.body.contains(iframe) || iframe.src !== expectedSrc) return;
+    if (rainlineBootAttempts === 0) {
+      rainlineBootAttempts++;
+      iframe.src = expectedSrc;
+      armRainlineBootWatchdog(iframe);
+    } else setRainlineLoading('The game is taking too long to load.', true);
+  }, 30000);
+}
+
+function markRainlineReady() {
+  rainlineReady = true;
+  rainlineBootAttempts = 0;
+  clearRainlineBootWatchdog();
+  document.getElementById('rainline-loading')?.classList.remove('active');
+}
+
 function mountRainline() {
   const root = document.getElementById("game-root");
+  clearRainlineBootWatchdog();
+  rainlineBootAttempts = 0;
+  rainlineReady = false;
   const practiceTrack = RAINLINE_TRACK_IDS[Math.floor(Math.random() * RAINLINE_TRACK_IDS.length)] || "city";
   const gameUrl = rainlineState?.inWager && rainlineState.matchId
     ? `games/rainline/dist/index.html?arcade=1&v=1&seed=${encodeURIComponent(rainlineState.matchId)}`
@@ -3877,6 +3933,7 @@ function mountRainline() {
           src="${gameUrl}"
           allow="autoplay"
         ></iframe>
+        <div id="rainline-loading" class="rainline-loading" aria-live="polite"></div>
       </div>
       <div class="small-text" style="margin-top:0.5rem;">Cross the finish line on the same seed-selected map as your opponent. You have up to 5 minutes; timeout submits your current drift score. Rotate your phone to landscape. Use Gas, Brake, steering, Drift, and Nitro. Damage removes points and hard crashes lose the active drift.</div>
       <div class="small-text" id="rainline-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
@@ -3896,9 +3953,13 @@ function mountRainline() {
 
   if (rainlineMessageHandler) window.removeEventListener("message", rainlineMessageHandler);
   rainlineMessageHandler = (event) => {
-    if (!event.data || !['rainline-started', 'rainline-progress', 'rainline-gameover', 'rainline-continue'].includes(event.data.type)) return;
+    if (!event.data || !['rainline-ready', 'rainline-started', 'rainline-progress', 'rainline-gameover', 'rainline-continue'].includes(event.data.type)) return;
     const iframe = document.getElementById("rainline-iframe");
     if (!iframe || event.source !== iframe.contentWindow) return;
+    if (event.data.type === 'rainline-ready') {
+      markRainlineReady();
+      return;
+    }
     if (rainlineState?.inWager && event.data.seed !== String(rainlineState.matchId)) return;
     if (event.data.type === 'rainline-continue') {
       if (!rainlineState?.inWager) {
@@ -4008,9 +4069,10 @@ async function handleRainlineWagerClick() {
     await loadCurrentUser();
     const iframe = document.getElementById("rainline-iframe");
     if (iframe) {
-      const gameUrl = `games/rainline/dist/index.html?arcade=1&v=1&seed=${encodeURIComponent(match.id)}`;
+      const gameUrl = new URL(`games/rainline/dist/index.html?arcade=1&v=1&seed=${encodeURIComponent(match.id)}`, window.location.href).href;
       iframe.dataset.lockedSrc = gameUrl;
       iframe.src = gameUrl;
+      armRainlineBootWatchdog(iframe);
     }
     const scoreEl = document.getElementById("rainline-score");
     if (scoreEl) scoreEl.textContent = "0";
@@ -4095,6 +4157,9 @@ function stopAllGames() {
     window.removeEventListener("message", rainlineMessageHandler);
     rainlineMessageHandler = null;
   }
+  clearRainlineBootWatchdog();
+  rainlineBootAttempts = 0;
+  rainlineReady = false;
   rainlineState = null;
 }
 
