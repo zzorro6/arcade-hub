@@ -13,6 +13,7 @@ export interface TouchTarget {
   hold(code: string): void;
   release(code: string): void;
   tap(code: string): void;
+  steer(value: number): void;
 }
 
 const TOUCH = {
@@ -36,7 +37,7 @@ const KICKS: readonly TouchButton[] = [
 ];
 
 export const touchLayout = (kicks: boolean, menu = true): readonly TouchButton[] => {
-  const driving = menu ? DRIVING : DRIVING.filter((button) => button.cluster !== 'menu' && button.code !== 'ShiftLeft' && button.code !== 'ArrowDown');
+  const driving = menu ? DRIVING : DRIVING.filter((button) => button.cluster !== 'menu' && button.cluster !== 'steer' && button.code !== 'ShiftLeft' && button.code !== 'ArrowDown');
   return kicks ? [...driving, ...KICKS] : driving;
 };
 
@@ -111,6 +112,54 @@ export function createTouchControls(target: TouchTarget, kicks: boolean, menu = 
     button.addEventListener('lostpointercapture', lift);
     button.addEventListener('contextmenu', (event) => event.preventDefault());
     clusters.get(spec.cluster)?.append(button);
+  }
+  if (!menu) {
+    const bar = document.createElement('div');
+    bar.className = 'steer-bar';
+    bar.innerHTML = '<span class="steer-end">◀</span><span class="steer-track"><span class="steer-fill"></span><span class="steer-knob"></span></span><span class="steer-end">▶</span>';
+    const knob = bar.querySelector('.steer-knob');
+    const fill = bar.querySelector('.steer-fill');
+    if (!(knob instanceof HTMLElement) || !(fill instanceof HTMLElement)) throw new Error('steer controls missing');
+    let pointer: number | null = null, startX = 0, value = 0;
+    const update = (clientX: number): void => {
+      const travel = Math.max(48, bar.clientWidth * 0.38);
+      value = Math.max(-1, Math.min(1, (clientX - startX) / travel));
+      target.steer(-value);
+      knob.style.transform = `translateX(${value * travel}px)`;
+      fill.style.left = value < 0 ? `${50 - Math.abs(value) * 38}%` : '50%';
+      fill.style.width = `${Math.abs(value) * 38}%`;
+      bar.classList.toggle('active', Math.abs(value) > 0.08);
+    };
+    const begin = (event: PointerEvent): void => {
+      event.preventDefault();
+      if (pointer !== null) return;
+      pointer = event.pointerId;
+      startX = event.clientX;
+      bar.setPointerCapture(event.pointerId);
+      update(event.clientX);
+      bar.classList.add('down');
+    };
+    const move = (event: PointerEvent): void => {
+      if (event.pointerId !== pointer) return;
+      update(event.clientX);
+    };
+    const end = (event: PointerEvent): void => {
+      if (event.pointerId !== pointer) return;
+      pointer = null;
+      value = 0;
+      target.steer(0);
+      knob.style.transform = 'translateX(0px)';
+      fill.style.left = '50%';
+      fill.style.width = '0';
+      bar.classList.remove('down', 'active');
+    };
+    bar.addEventListener('pointerdown', begin);
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+    bar.addEventListener('lostpointercapture', end);
+    bar.addEventListener('contextmenu', (event) => event.preventDefault());
+    clusters.get('steer')?.append(bar);
   }
   return root;
 }

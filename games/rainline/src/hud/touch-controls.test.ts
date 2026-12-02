@@ -28,4 +28,6 @@ test('embedded driving puts nitro and brake on the gas swipe instead of separate
   assert.ok(codes.includes('Space'));
   assert.ok(!codes.includes('ShiftLeft'));
   assert.ok(!codes.includes('ArrowDown'));
+  assert.ok(!codes.includes('ArrowLeft'));
+  assert.ok(!codes.includes('ArrowRight'));
 });

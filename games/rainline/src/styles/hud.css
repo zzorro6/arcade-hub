@@ -535,7 +535,8 @@ html, body {
 }
 
 .hud[data-mode='countdown'] .touch, .hud[data-mode='racing'] .touch { opacity: 1; transform: none; }
-.hud[data-mode='countdown'] .touch-button, .hud[data-mode='racing'] .touch-button { pointer-events: auto; }
+.hud[data-mode='countdown'] .touch-button, .hud[data-mode='racing'] .touch-button,
+.hud[data-mode='countdown'] .steer-bar, .hud[data-mode='racing'] .steer-bar { pointer-events: auto; }
 
 .touch-cluster {
   position: absolute;
@@ -546,6 +547,28 @@ html, body {
 
 .touch-cluster.steer { left: max(18px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); }
 .touch-cluster.drive { right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); }
+
+.steer-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(240px, 42vw);
+  height: 86px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  background: var(--glass);
+  color: var(--ink);
+  touch-action: none;
+  user-select: none;
+  pointer-events: none;
+  transition: transform var(--spring-bouncy-ms) var(--spring-bouncy), background-color var(--spring-snappy-ms) var(--spring-snappy), box-shadow var(--spring-snappy-ms) var(--spring-snappy);
+}
+.steer-bar.down { transform: scale(0.96); background: rgba(255, 255, 255, 0.2); }
+.steer-bar.active { box-shadow: 0 0 22px rgba(98, 228, 255, 0.28), inset 0 0 18px rgba(98, 228, 255, 0.14); }
+.steer-end { color: var(--dim); font-size: 20px; font-weight: 900; }
+.steer-track { position: relative; flex: 1; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); }
+.steer-fill { position: absolute; left: 50%; top: 0; width: 0; height: 100%; border-radius: inherit; background: var(--cyan); }
+.steer-knob { position: absolute; left: 50%; top: 50%; width: 20px; height: 42px; margin: -21px 0 0 -10px; border-radius: 10px; background: var(--ink); box-shadow: 0 0 14px rgba(98, 228, 255, 0.42); }
 .touch-cluster.kick { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 104px); }
 .touch-cluster.menu { left: max(18px, env(safe-area-inset-left)); top: 132px; }
 

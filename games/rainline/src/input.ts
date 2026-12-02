@@ -19,6 +19,7 @@ export interface Controls {
   hold(code: string): void;
   release(code: string): void;
   tap(code: string): void;
+  steer(value: number): void;
 }
 
 const axis = (value: number): number => (Math.abs(value) < DEADZONE ? 0 : (value - Math.sign(value) * DEADZONE) / (1 - DEADZONE));
@@ -33,7 +34,7 @@ export function createControls(target: Window): Controls {
     held.add(event.code);
   });
   target.addEventListener('keyup', (event) => held.delete(event.code));
-  let lookX = 0, lookY = 0, lookBack = false;
+  let lookX = 0, lookY = 0, lookBack = false, touchSteer = 0;
   const onGame = (event: Event): boolean => event.target instanceof HTMLCanvasElement;
   target.addEventListener('mousemove', (event) => {
     if (!onGame(event)) return;
@@ -52,6 +53,7 @@ export function createControls(target: Window): Controls {
   target.addEventListener('blur', () => {
     held.clear();
     lookBack = false;
+    touchSteer = 0;
   });
   const down = (...codes: string[]): boolean => codes.some((code) => held.has(code));
 
@@ -78,9 +80,9 @@ export function createControls(target: Window): Controls {
       const stick = gamepad ? -axis(gamepad.axes[0] ?? 0) : 0;
       return {
         throttle: Math.max(down('KeyW', 'ArrowUp') ? 1 : 0, button(7)),
-        brake: Math.max(down('KeyS', 'ArrowDown') ? 1 : 0, button(6)),
-        steer: Math.max(-1, Math.min(1, keySteer + stick)),
-        handbrake: down('Space') || button(0) > 0.5,
+        brake: Math.max(down('KeyS') ? 1 : 0, button(6)),
+        steer: Math.max(-1, Math.min(1, keySteer + stick + touchSteer)),
+        handbrake: down('Space', 'ArrowDown') || button(0) > 0.5,
         boost: down('ShiftLeft', 'ShiftRight') || button(1) > 0.5 || button(2) > 0.5,
       };
     },
@@ -105,6 +107,9 @@ export function createControls(target: Window): Controls {
     },
     tap(code) {
       pressed.add(code);
+    },
+    steer(value) {
+      touchSteer = Math.max(-1, Math.min(1, value));
     },
   };
 }
