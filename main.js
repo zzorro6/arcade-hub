@@ -1634,8 +1634,8 @@ const gameCards = [
   },
   {
     id: "rainline",
-    title: "Rainline Drift",
-    description: "Timed 3D drift tournament on a rain-soaked night circuit. Both players get the same map — link drifts, build multipliers, and bank the highest score.",
+    title: "Street Drift",
+    description: "Timed 3D drift tournament through tight neon city circuits. Both players get the same map — link drifts, build multipliers, and bank the highest score.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -3874,7 +3874,7 @@ function setRainlineLoading(message, retry = false) {
   loading.classList.add('active');
   loading.innerHTML = `
     <div class="rainline-loading-card">
-      <div class="rainline-loading-title">RAINLINE DRIFT</div>
+      <div class="rainline-loading-title">STREET DRIFT</div>
       <div class="rainline-loading-bar"><span></span></div>
       <div class="rainline-loading-message">${escapeResultText(message)}</div>
       ${retry ? '<button type="button" class="btn btn-secondary" id="rainline-retry-load">Reload game</button>' : ''}
@@ -3966,7 +3966,7 @@ function mountRainline() {
 
       <div class="card" data-leaderboard-card="true" style="margin-top:0.5rem; margin-bottom:0.75rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Rainline Drift</h3>
+          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Street Drift</h3>
           <button id="rainline-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
         </div>
         <div id="rainline-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
@@ -3975,7 +3975,7 @@ function mountRainline() {
       <div class="pro-golf-frame-wrap">
         <iframe
           id="rainline-iframe"
-          title="Rainline Drift"
+          title="Street Drift"
           src="${gameUrl}"
           allow="autoplay"
         ></iframe>
@@ -4106,7 +4106,7 @@ async function handleRainlineWagerClick() {
   const last = lastWagerAtByGame["rainline"] || 0;
   if (now - last < WAGER_COOLDOWN_MS) {
     const remaining = Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000);
-    alert(`Please wait ${remaining}s before starting another Rainline tournament.`);
+    alert(`Please wait ${remaining}s before starting another Street Drift tournament.`);
     return;
   }
   if (rainlineState?.inWager) {

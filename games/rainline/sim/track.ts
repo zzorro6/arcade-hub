@@ -37,7 +37,7 @@ export interface TrackLayout {
 function driftLayout(rx: number, rz: number, second: number, third: number, fourth: number, phase: number): TrackLayout {
   const points = Array.from({ length: 48 }, (_, i) => {
     const angle = (i / 48) * Math.PI * 2;
-    const radius = 1 + second * Math.cos(angle * 2 + phase) + third * Math.cos(angle * 3 - phase) + fourth * Math.cos(angle * 4 + phase / 2);
+    const radius = 1 + second * 0.65 * Math.cos(angle * 3 + phase) + third * 0.45 * Math.cos(angle * 5 - phase) + fourth * 0.3 * Math.cos(angle * 7 + phase / 2);
     return [Math.round(Math.cos(angle) * rx * radius), Math.round(Math.sin(angle) * rz * radius)] as const;
   });
   return { points, halfWidth: 8, kerbWidth: 1.2, wallOffset: 12.5, spacing: 1 };
@@ -59,7 +59,7 @@ export const DUSK_CIRCUIT: TrackLayout = {
   spacing: 1,
 };
 
-export const HARBOR_RING = driftLayout(260, 180, 0.28, 0.16, 0.12, 0.3);
+export const HARBOR_RING = driftLayout(260, 180, 0.22, 0.12, 0.08, 0.3);
 export const SWITCHBACK_LOOP = driftLayout(275, 168, 0.26, -0.15, 0.1, 1.1);
 export const DISTRICT_LOOP = driftLayout(260, 190, -0.23, 0.19, 0.1, 2.2);
 export const TERMINAL_LOOP = driftLayout(280, 160, 0.28, -0.2, 0.14, 0.8);

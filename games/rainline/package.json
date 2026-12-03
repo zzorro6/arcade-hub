@@ -1,8 +1,8 @@
 {
-  "name": "rainline",
+  "name": "street-drift",
   "private": true,
   "type": "module",
-  "description": "Arcade drifting game in the rain, on Three.js and TypeScript.",
+  "description": "Street Drift arcade drifting game on Three.js and TypeScript.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build",

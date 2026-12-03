@@ -110,7 +110,7 @@ export function buildScenery(track: Track): Scenery {
   group.add(frames, boxes(tubes, light));
 
   const start = sampleAt(track, 0);
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(wall * 2, 1.7), new THREE.MeshBasicMaterial({ map: bannerTexture('RAINLINE'), color: new THREE.Color().setRGB(1.1, 1.1, 1.1), side: THREE.DoubleSide }));
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(wall * 2, 1.7), new THREE.MeshBasicMaterial({ map: bannerTexture('STREET DRIFT'), color: new THREE.Color().setRGB(1.1, 1.1, 1.1), side: THREE.DoubleSide }));
   banner.position.set(start.x - start.tx * 0.4, SCENERY.archHeight + 1.2, start.z - start.tz * 0.4);
   banner.rotation.y = yawOf(start) + Math.PI;
   group.add(banner);

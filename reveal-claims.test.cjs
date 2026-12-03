@@ -164,6 +164,7 @@ test('paid golf shows a ten-minute timer and submits the latest score on expiry'
 
 test('Rainline uses seed-selected maps, live scores, and the shared timed submission path', () => {
   assert.match(source, /id: "rainline"/);
+  assert.match(source, /title: "Street Drift"/);
   assert.match(source, /mountRainline\(\)/);
   assert.match(source, /games\/rainline\/dist\/index\.html\?arcade=1/);
   assert.match(source, /seed=\$\{encodeURIComponent\(match\.id\)\}/);

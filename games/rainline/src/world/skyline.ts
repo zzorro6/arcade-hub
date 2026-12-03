@@ -32,7 +32,7 @@ export const SKYLINE = {
   billboards: 12,
   billboardSize: [34, 13],
   billboardGain: 2.6,
-  billboardWords: ['KALDERA', 'RAINLINE', 'NOVA', 'DRIFT 24H'],
+  billboardWords: ['KALDERA', 'STREET DRIFT', 'NOVA', 'SLIDE 24H'],
 } as const;
 
 export interface TowerBox {
@@ -191,7 +191,7 @@ export function buildSkyline(track: Track): THREE.Group {
   const tints: readonly (readonly [number, number, number])[] = SKYLINE.crownColours;
   plan.billboards.forEach((billboard, i) => {
     const tint = tints[i % tints.length] ?? tints[0];
-    const word = SKYLINE.billboardWords[i % SKYLINE.billboardWords.length] ?? 'RAINLINE';
+    const word = SKYLINE.billboardWords[i % SKYLINE.billboardWords.length] ?? 'STREET DRIFT';
     const sign = new THREE.Mesh(board, new THREE.MeshBasicMaterial({ map: bannerTexture(word), color: new THREE.Color().setRGB((tint?.[0] ?? 1) * SKYLINE.billboardGain * 0.5, (tint?.[1] ?? 1) * SKYLINE.billboardGain * 0.5, (tint?.[2] ?? 1) * SKYLINE.billboardGain * 0.5) }));
     sign.position.set(billboard.x, billboard.y, billboard.z);
     sign.rotation.y = billboard.yaw;

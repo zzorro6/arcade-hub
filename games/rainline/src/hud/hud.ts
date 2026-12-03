@@ -110,8 +110,8 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
   }
   const picker = createTrackPicker(tracks.options, tracks.current);
   const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
-  if (tracks.embedded) lobby.append(make('h1', 'title', 'RAINLINE'), make('p', 'tagline', tracks.tagline), start, ...(coarsePointer ? [] : [keys]));
-  else lobby.append(make('h1', 'title', 'RAINLINE'), make('p', 'tagline', tracks.tagline), picker.element, start, keys);
+  if (tracks.embedded) lobby.append(make('h1', 'title', 'STREET DRIFT'), make('p', 'tagline', tracks.tagline), start, ...(coarsePointer ? [] : [keys]));
+  else lobby.append(make('h1', 'title', 'STREET DRIFT'), make('p', 'tagline', tracks.tagline), picker.element, start, keys);
   const curtain = make('div', 'curtain');
 
   const lap = make('div', 'panel lap');
