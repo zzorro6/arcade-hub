@@ -1911,6 +1911,8 @@ let proGolfMessageHandler = null;
 let rainlineState = null;
 let rainlineMessageHandler = null;
 let rainlineBootTimer = null;
+let rainlineStatusTimer = null;
+let rainlineReloadTimer = null;
 let rainlineBootAttempts = 0;
 let rainlineReady = false;
 let rainlineVisibilityHandler = null;
@@ -3844,11 +3846,26 @@ async function handleProGolfGameOver(score) {
   }
 }
 
+function cancelRainlineReload() {
+  if (rainlineReloadTimer) clearTimeout(rainlineReloadTimer);
+  rainlineReloadTimer = null;
+}
+
 function restartRainlineBoot() {
   const iframe = document.getElementById('rainline-iframe');
   if (!iframe || !iframe.src.includes('/games/rainline/dist/index.html')) return;
-  iframe.src = iframe.src;
-  armRainlineBootWatchdog(iframe);
+  const gameUrl = iframe.src;
+  clearRainlineBootWatchdog();
+  cancelRainlineReload();
+  iframe.dataset.lockedSrc = gameUrl;
+  iframe.src = 'about:blank';
+  rainlineReloadTimer = setTimeout(() => {
+    rainlineReloadTimer = null;
+    if (!document.body.contains(iframe)) return;
+    iframe.src = gameUrl;
+    delete iframe.dataset.lockedSrc;
+    armRainlineBootWatchdog(iframe);
+  }, 80);
 }
 
 function setRainlineLoading(message, retry = false) {
@@ -3870,7 +3887,9 @@ function setRainlineLoading(message, retry = false) {
 
 function clearRainlineBootWatchdog() {
   if (rainlineBootTimer) clearTimeout(rainlineBootTimer);
+  if (rainlineStatusTimer) clearInterval(rainlineStatusTimer);
   rainlineBootTimer = null;
+  rainlineStatusTimer = null;
 }
 
 function armRainlineBootWatchdog(iframe) {
@@ -3879,12 +3898,33 @@ function armRainlineBootWatchdog(iframe) {
   rainlineReady = false;
   setRainlineLoading(rainlineBootAttempts > 0 ? 'Retrying the race load…' : 'Loading the track…');
   const expectedSrc = iframe.src;
+  const stages = { html: 'Opening the game…', module: 'Starting the game…', interface: 'Preparing the game…', renderer: 'Starting the renderer…', world: 'Building the track…', model: 'Loading the car…', scene: 'Finishing the scene…' };
+  rainlineStatusTimer = setInterval(() => {
+    if (rainlineReady || !document.body.contains(iframe) || iframe.src !== expectedSrc) return;
+    try {
+      const status = iframe.contentWindow?.__rainlineBoot;
+      if (!status) return;
+      if (status.ready) {
+        markRainlineReady();
+        return;
+      }
+      if (status.error) {
+        if (rainlineBootAttempts === 0) {
+          rainlineBootAttempts++;
+          setRainlineLoading('The race hit a loading error. Retrying…');
+          restartRainlineBoot();
+        } else setRainlineLoading('The game could not finish loading.', true);
+        return;
+      }
+      if (stages[status.stage]) setRainlineLoading(stages[status.stage]);
+    } catch (_) {}
+  }, 250);
   rainlineBootTimer = setTimeout(() => {
     if (rainlineReady || !document.body.contains(iframe) || iframe.src !== expectedSrc) return;
     if (rainlineBootAttempts === 0) {
       rainlineBootAttempts++;
-      iframe.src = expectedSrc;
-      armRainlineBootWatchdog(iframe);
+      setRainlineLoading('The race load stalled. Retrying…');
+      restartRainlineBoot();
     } else setRainlineLoading('The game is taking too long to load.', true);
   }, 30000);
 }
@@ -3899,6 +3939,7 @@ function markRainlineReady() {
 function mountRainline() {
   const root = document.getElementById("game-root");
   clearRainlineBootWatchdog();
+  cancelRainlineReload();
   rainlineBootAttempts = 0;
   rainlineReady = false;
   const practiceTrack = RAINLINE_TRACK_IDS[Math.floor(Math.random() * RAINLINE_TRACK_IDS.length)] || "city";
@@ -3958,7 +3999,7 @@ function mountRainline() {
 
   if (rainlineMessageHandler) window.removeEventListener("message", rainlineMessageHandler);
   rainlineMessageHandler = (event) => {
-    if (!event.data || !['rainline-ready', 'rainline-error', 'rainline-started', 'rainline-progress', 'rainline-gameover', 'rainline-continue'].includes(event.data.type)) return;
+    if (!event.data || !['rainline-ready', 'rainline-error', 'rainline-boot', 'rainline-started', 'rainline-progress', 'rainline-gameover', 'rainline-continue'].includes(event.data.type)) return;
     const iframe = document.getElementById("rainline-iframe");
     if (!iframe || event.source !== iframe.contentWindow) return;
     if (event.data.type === 'rainline-ready') {
@@ -3966,6 +4007,11 @@ function mountRainline() {
       return;
     }
     if (rainlineState?.inWager && event.data.seed !== String(rainlineState.matchId)) return;
+    if (event.data.type === 'rainline-boot') {
+      const stages = { interface: 'Preparing the game…', renderer: 'Starting the renderer…', world: 'Building the track…', model: 'Loading the car…', scene: 'Finishing the scene…' };
+      setRainlineLoading(stages[event.data.stage] || 'Loading the track…');
+      return;
+    }
     if (event.data.type === 'rainline-error') {
       if (rainlineBootAttempts === 0) {
         rainlineBootAttempts++;
@@ -4187,6 +4233,7 @@ function stopAllGames() {
     rainlineVisibilityHandler = null;
   }
   clearRainlineBootWatchdog();
+  cancelRainlineReload();
   rainlineBootAttempts = 0;
   rainlineReady = false;
   rainlineHiddenAt = 0;

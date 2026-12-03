@@ -182,6 +182,8 @@ test('Rainline uses seed-selected maps, live scores, and the shared timed submis
   assert.match(source, /restartRainlineBoot/);
   assert.match(source, /visibilitychange/);
   assert.match(source, /rainline-ready/);
+  assert.match(source, /rainline-boot/);
+  assert.match(source, /__rainlineBoot/);
   assert.match(moneySql, /'pro-golf','rainline','flappy-race'/);
 });
 

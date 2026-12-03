@@ -130,14 +130,28 @@ async function boot(): Promise<void> {
   });
   const arcade = arcadeConfig(window.location.search);
   const info = arcade.embedded ? chooseDriftVenue(arcade, storedVenue()) : venueInfo(chooseVenue(window.location.search, storedVenue()));
+  const bootWindow = window as typeof window & { __rainlineBoot?: { stage: string; ready: boolean; error: string | null } };
+  bootWindow.__rainlineBoot = bootWindow.__rainlineBoot || { stage: 'module', ready: false, error: null };
+  bootWindow.__rainlineBoot.stage = 'module';
+  const arcadePost = (message: object): void => {
+    if (!arcade.embedded || window.parent === window) return;
+    window.parent.postMessage(message, '*');
+  };
+  const bootStage = (stage: string): void => {
+    if (bootWindow.__rainlineBoot) bootWindow.__rainlineBoot.stage = stage;
+    arcadePost({ type: 'rainline-boot', stage, seed: arcade.seed, track: info.id, version: 1 });
+  };
+  bootStage('interface');
   const hud = createHud(element('#hud', HTMLDivElement), { options: arcade.embedded ? DRIFT_VENUES : VENUES, current: info.id, tagline: info.tagline, kicks: info.id === 'beaver', embedded: arcade.embedded });
   const stage = createStage(element('#game', HTMLCanvasElement));
+  bootStage('renderer');
   const controls = createControls(window);
   element('#hud', HTMLDivElement).append(createTouchControls(controls, info.id === 'beaver', !arcade.embedded));
   const audio = createAudio({ music: !arcade.embedded });
   window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
   window.addEventListener('keydown', () => audio.unlock(), { once: true });
   const venue = info.traffic === 'none' ? buildCityVenue(info, stage) : buildCoastVenue(info, stage);
+  bootStage('world');
   const track = venue.track;
   const sky = venue.sky;
   let rider: Rider | null = null;
@@ -148,9 +162,13 @@ async function boot(): Promise<void> {
     rider = info.id === 'beaver' ? await loadRider() : null;
     carVisual = rider ?? await loadCar();
     trafficView = info.traffic === 'none' ? null : await loadTrafficView();
+    bootStage('model');
   } catch (error) {
     console.error(error);
     hud.toast('Could not load the models. Reload to try again.', 'bad');
+    const message = error instanceof Error ? error.message : 'Could not load the models';
+    if (bootWindow.__rainlineBoot) bootWindow.__rainlineBoot.error = message;
+    arcadePost({ type: 'rainline-error', seed: arcade.seed, stage: 'model', message, version: 1 });
     return;
   }
   const pops = rider ? new ComicPops() : null;
@@ -176,6 +194,7 @@ async function boot(): Promise<void> {
   confetti.object.layers.enable(0);
   stage.scene.add(venue.group, carVisual.root, debris.object, rain.object, skids.object, smoke.object, sparks.object, confetti.object);
   for (const overlay of [...venue.overlays, ...carVisual.overlays, skids.object, smoke.object, sparks.object, confetti.object]) stage.hideFromAo(overlay);
+  bootStage('scene');
 
   const camera = new ChaseCamera();
   camera.confine = (position) => {
@@ -258,10 +277,6 @@ async function boot(): Promise<void> {
   let arcadeSeconds = 0;
 
   const arcadeScore = (): number => Math.max(0, Math.round(drift.total + drift.current));
-  const arcadePost = (message: object): void => {
-    if (!arcade.embedded || window.parent === window) return;
-    window.parent.postMessage(message, '*');
-  };
   const postArcadeScore = (): void => {
     const score = arcadeScore();
     if (score === postedScore) return;
@@ -789,6 +804,7 @@ async function boot(): Promise<void> {
   }
 
   requestAnimationFrame(frame);
+  if (bootWindow.__rainlineBoot) bootWindow.__rainlineBoot.ready = true;
   arcadePost({ type: 'rainline-ready', seed: arcade.seed, track: info.id, version: 1 });
 }
 

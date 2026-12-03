@@ -19,6 +19,27 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://rainline.openwebarcade.com/og.jpg" />
+    <script>
+      window.__rainlineBoot = { stage: 'html', ready: false, error: null };
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var embedded = params.get('arcade') === '1';
+        var seed = params.get('seed') || '';
+        var report = function (stage, message) {
+          window.__rainlineBoot.error = message;
+          window.__rainlineBoot.stage = stage;
+          if (embedded && window.parent !== window) window.parent.postMessage({ type: 'rainline-error', seed: seed, stage: stage, message: message, version: 1 }, '*');
+        };
+        window.addEventListener('error', function (event) {
+          var resource = event.target && event.target !== window;
+          report(resource ? 'resource' : 'runtime', event.message || (resource ? 'Could not load a game file' : 'The race failed to load'));
+        }, true);
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event.reason;
+          report('runtime', reason && reason.message ? reason.message : 'The race failed to load');
+        });
+      })();
+    </script>
   </head>
   <body>
     <canvas id="game"></canvas>
