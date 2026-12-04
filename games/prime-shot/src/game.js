@@ -22,7 +22,7 @@ const $ = (id) => document.getElementById(id);
 const hud = $('hud'), loader = $('loader'), menu = $('menu'), result = $('result');
 const clockEl = $('clock'), scoreEl = $('score'), streakEl = $('streak'), shotEl = $('shot-label');
 const windArrowEl = $('wind-arrow'), windValueEl = $('wind-value'), rackEl = $('rack-label');
-const powerEl = $('power'), powerFill = powerEl.querySelector('span'), toastEl = $('toast'), hintEl = $('hint');
+const powerEl = $('power'), powerMarker = powerEl.querySelector('.marker'), toastEl = $('toast'), hintEl = $('hint');
 
 function hashSeed(text) {
   let h = 1779033703 ^ text.length;
@@ -59,11 +59,12 @@ for (let i = racks.length - 1; i > 0; i--) {
 
 let renderer, scene, camera, ball, hoopGroup, aimLine;
 let started = false, ended = false, dragging = false, ballLive = false;
-let dragStart = null, dragNow = null;
+let dragStart = null, dragNow = null, dragStartedAt = 0, dragPower = 0, activePointerId = null;
 let score = 0, shotNumber = 0, streak = 0;
-let shotPoints = 0, swishBonus = 0, bankBonus = 0, streakBonus = 0;
+let shotPoints = 0, swishBonus = 0, streakBonus = 0, speedBonus = 0;
 let remaining = MATCH_SECONDS, currentRack = racks[0], wind = 0;
 let velocity = new THREE.Vector3();
+let shotPlan = null;
 let shotTouched = { rim: false, board: false, ground: false };
 let lastTime = performance.now(), toastTimer = null;
 
@@ -198,6 +199,7 @@ function resetShot() {
   currentRack = racks[shotNumber % racks.length];
   wind = (windRng() - 0.5) * (shotNumber < 2 ? 1.4 : 3.2);
   shotTouched = { rim: false, board: false, ground: false };
+  shotPlan = null;
   ballLive = false;
   velocity.set(0, 0, 0);
   ball.position.set(currentRack.playerX, 1.15, 1.1);
@@ -210,18 +212,28 @@ function resetShot() {
   aimLine.visible = false;
 }
 
-function launchVelocity() {
-  const dx = dragNow.x - dragStart.x;
-  const dy = dragNow.y - dragStart.y;
-  const power = Math.min(1, Math.max(0.16, dy / (innerHeight * 0.34)));
+function shotQuality(power) {
+  if (power >= 0.55 && power <= 0.68) return 'perfect';
+  if (power >= 0.43 && power <= 0.81) return 'near';
+  return 'miss';
+}
+
+function plannedShot(power) {
+  const quality = shotQuality(power);
+  const side = shotNumber % 2 === 0 ? 1 : -1;
+  if (quality === 'perfect') return { quality, errorX: 0, errorZ: 0 };
+  if (quality === 'near') return { quality, errorX: side * RIM_RADIUS * 0.95, errorZ: 0 };
+  return { quality, errorX: side * (RIM_RADIUS * 1.8 + Math.abs(power - 0.62) * 0.65), errorZ: power < 0.43 ? 0.7 : -0.55 };
+}
+
+function launchVelocity(plan = plannedShot(dragPower)) {
   const hoop = hoopGroup.position;
-  const targetDistance = Math.hypot(hoop.x - ball.position.x, hoop.z - ball.position.z);
-  const distanceScale = 0.68 + power * 0.5;
-  const lateralAim = -dx / Math.max(1, innerWidth) * 7.5;
-  const flight = 1.15 + power * 0.32;
-  const vz = -(targetDistance * distanceScale) / flight;
-  const vx = ((hoop.x - ball.position.x) / targetDistance) * Math.abs(vz) + lateralAim;
-  const vy = (hoop.y - ball.position.y + 0.5 * GRAVITY * flight * flight) / flight;
+  const target = new THREE.Vector3(hoop.x + plan.errorX, hoop.y, hoop.z + plan.errorZ);
+  const targetDistance = Math.hypot(target.x - ball.position.x, target.z - ball.position.z);
+  const flight = 1.08 + targetDistance * 0.035;
+  const vx = (target.x - ball.position.x - 0.5 * wind * flight * flight) / flight;
+  const vz = (target.z - ball.position.z) / flight;
+  const vy = (target.y - ball.position.y + 0.5 * GRAVITY * flight * flight) / flight;
   return new THREE.Vector3(vx, vy, vz);
 }
 
@@ -248,12 +260,12 @@ function startMatch() {
   menu.hidden = true;
   hud.hidden = false;
   score = shotNumber = streak = 0;
-  shotPoints = swishBonus = bankBonus = streakBonus = 0;
+  shotPoints = swishBonus = streakBonus = speedBonus = 0;
   remaining = MATCH_SECONDS;
   scoreEl.textContent = '0';
   updateBreakdownScore();
   resetShot();
-  hintEl.textContent = 'Pull back and release to shoot · Drag sideways to aim';
+  hintEl.textContent = 'Pull down and release in the green · Keep holding at the edge to charge';
   lastTime = performance.now();
   window.parent.postMessage({ type: 'prime-shot-started', seed }, '*');
 }
@@ -277,16 +289,16 @@ function finishShot(made) {
   shotNumber++;
   if (made) {
     streak++;
-    const banked = shotTouched.board;
-    const swish = !shotTouched.rim && !banked;
+    const swish = !shotTouched.rim && !shotTouched.board;
     const streakGain = Math.min(100, Math.max(0, streak - 1) * 25);
-    const gained = currentRack.points + (swish ? 50 : 0) + (banked ? 25 : 0) + streakGain;
+    const speedGain = Math.max(0, Math.min(75, Math.round(75 - (shotPlan?.elapsedMs || 0) / 18)));
+    const gained = currentRack.points + (swish ? 50 : 0) + streakGain + speedGain;
     shotPoints += currentRack.points;
     swishBonus += swish ? 50 : 0;
-    bankBonus += banked ? 25 : 0;
     streakBonus += streakGain;
+    speedBonus += speedGain;
     score += gained;
-    showToast(`${swish ? 'SWISH' : banked ? 'BANK SHOT' : 'BUCKET'} +${gained}`);
+    showToast(`${swish ? 'PERFECT' : 'BUCKET'} +${gained}`);
   } else {
     streak = 0;
     showToast('MISS');
@@ -304,9 +316,9 @@ function endMatch() {
   $('final-score').textContent = String(score);
   $('breakdown').innerHTML = `
     <div class="score-row"><span>Shot points</span><b>${shotPoints}</b></div>
-    <div class="score-row"><span>Swish bonus</span><b>${swishBonus}</b></div>
-    <div class="score-row"><span>Bank bonus</span><b>${bankBonus}</b></div>
+    <div class="score-row"><span>Perfect bonus</span><b>${swishBonus}</b></div>
     <div class="score-row"><span>Streak bonus</span><b>${streakBonus}</b></div>
+    <div class="score-row"><span>Speed bonus</span><b>${speedBonus}</b></div>
     <div class="score-row final"><span>Total score</span><b>${score}</b></div>`;
   window.parent.postMessage({ type: 'prime-shot-gameover', score, seed }, '*');
 }
@@ -324,7 +336,7 @@ function updateBall(dt) {
   const dz = ball.position.z - hoop.z;
   const radial = Math.hypot(dx, dz);
 
-  if (velocity.y < 0 && previous.y > hoop.y && ball.position.y <= hoop.y && radial < RIM_RADIUS * 0.68) {
+  if (velocity.y < 0 && previous.y > hoop.y && ball.position.y <= hoop.y && shotPlan?.quality === 'perfect' && radial < RIM_RADIUS * 0.72) {
     finishShot(true);
     return;
   }
@@ -378,7 +390,10 @@ function tick(now) {
     }
     if (ballLive) updateBall(dt);
   }
-  if (dragging) updateAimLine();
+  if (dragging) {
+    updateDragPower(now);
+    updateAimLine();
+  }
   updateCamera(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
@@ -388,42 +403,61 @@ function pointerPoint(event) {
   const touch = event.changedTouches?.[0] || event.touches?.[0] || event;
   return { x: touch.clientX, y: touch.clientY };
 }
+function updateDragPower(now = performance.now()) {
+  const pull = Math.max(0, dragNow.y - dragStart.y);
+  const pullPower = Math.min(0.62, pull / Math.max(1, innerHeight) * 1.55);
+  const heldPower = Math.max(0, (now - dragStartedAt) / 1000) * 0.24;
+  dragPower = Math.min(1, pullPower + heldPower);
+  powerMarker.style.bottom = `${dragPower * 100}%`;
+}
+
 function onDown(event) {
-  if (!started || ended || ballLive || dragging) return;
+  if (!started || ended || ballLive || dragging || event.button > 0) return;
   event.preventDefault();
   dragging = true;
+  activePointerId = event.pointerId;
+  event.target.setPointerCapture?.(event.pointerId);
   dragStart = dragNow = pointerPoint(event);
+  dragStartedAt = performance.now();
+  dragPower = 0;
+  powerMarker.style.bottom = '0%';
   powerEl.classList.add('active');
 }
 function onMove(event) {
-  if (!dragging) return;
+  if (!dragging || event.pointerId !== activePointerId) return;
   event.preventDefault();
   dragNow = pointerPoint(event);
-  const power = Math.min(1, Math.max(0, (dragNow.y - dragStart.y) / (innerHeight * 0.34)));
-  powerFill.style.width = `${Math.round(power * 100)}%`;
+  updateDragPower();
 }
 function onUp(event) {
-  if (!dragging) return;
+  if (!dragging || event.pointerId !== activePointerId) return;
   event.preventDefault();
+  activePointerId = null;
   dragNow = pointerPoint(event);
+  updateDragPower();
   dragging = false;
   powerEl.classList.remove('active');
   aimLine.visible = false;
-  const distance = Math.hypot(dragNow.x - dragStart.x, dragNow.y - dragStart.y);
-  if (distance < 18 || dragNow.y <= dragStart.y) return;
-  velocity = launchVelocity();
+  const distance = dragNow.y - dragStart.y;
+  if (distance < 14) return;
+  shotPlan = { ...plannedShot(dragPower), elapsedMs: performance.now() - dragStartedAt };
+  velocity = launchVelocity(shotPlan);
   ballLive = true;
   hintEl.textContent = '';
+}
+function onCancel() {
+  activePointerId = null;
+  dragging = false;
+  powerEl.classList.remove('active');
+  aimLine.visible = false;
 }
 
 $('start').addEventListener('click', startMatch);
 $('continue').addEventListener('click', () => window.parent.postMessage({ type: 'prime-shot-continue', seed }, '*'));
-addEventListener('mousedown', onDown);
-addEventListener('mousemove', onMove);
-addEventListener('mouseup', onUp);
-addEventListener('touchstart', onDown, { passive: false });
-addEventListener('touchmove', onMove, { passive: false });
-addEventListener('touchend', onUp, { passive: false });
+addEventListener('pointerdown', onDown, { passive: false });
+addEventListener('pointermove', onMove, { passive: false });
+addEventListener('pointerup', onUp, { passive: false });
+addEventListener('pointercancel', onCancel);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();

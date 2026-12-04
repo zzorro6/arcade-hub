@@ -3843,7 +3843,7 @@ function mountPrimeShot() {
       <div class="pro-golf-frame-wrap prime-shot-frame-wrap">
         <iframe id="prime-shot-iframe" title="Prime Shot" src="${gameUrl}" allow="autoplay"></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Score as many baskets as possible in 90 seconds. Pull down and release to shoot; drag sideways to aim through the seeded wind. Swishes, bank shots, and make streaks earn bonuses.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Score as many baskets as possible in 90 seconds. Pull down to charge the shot meter and release in the green for perfect power; keep holding at the screen edge to charge more. Perfect, quick, and streaked makes earn bonuses.</div>
       <div class="small-text" id="prime-shot-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="prime-shot-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>

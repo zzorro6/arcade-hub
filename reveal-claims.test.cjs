@@ -210,6 +210,11 @@ test('Prime Shot uses a seeded 90-second paid flow and Continue handoff', () => 
   assert.match(primeShotSource, /__primeShotBoot/);
   assert.match(primeShotSource, /prime-shot-boot/);
   assert.match(primeShotSource, /MATCH_SECONDS = 90/);
+  assert.match(primeShotSource, /pointerdown/);
+  assert.match(primeShotSource, /updateDragPower/);
+  assert.match(primeShotSource, /heldPower/);
+  assert.match(primeShotSource, /shotQuality/);
+  assert.match(primeShotSource, /speedBonus/);
   assert.match(source, /finishPrimeShotAfterContinue/);
   assert.match(source, /Promise\.resolve\(primeShotFinalSubmit\)/);
   assert.match(source, /createCashMatchForGame\("prime-shot", cashEntry\)/);
