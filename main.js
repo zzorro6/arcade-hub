@@ -1917,6 +1917,8 @@ let rainlineBootAttempts = 0;
 let rainlineReady = false;
 let rainlineVisibilityHandler = null;
 let rainlineHiddenAt = 0;
+let rainlineFinalSubmit = null;
+let rainlineContinuePending = false;
 let germsWagerMode = "cash"; // "coin" or "cash" (coin wagers hidden for now)
 const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "terminal", "ridgeline", "dockside", "crescent"];
 
@@ -1973,7 +1975,7 @@ function activeTimedMatch() {
   return null;
 }
 
-async function submitTimedOutMatch(completionMessage = 'Time expired. Your latest recorded score was submitted.', scoreOverride = null) {
+async function submitTimedOutMatch(completionMessage = 'Time expired. Your latest recorded score was submitted.', scoreOverride = null, exitAfterSubmission = true) {
   const active = activeTimedMatch();
   const state = active?.state;
   if (timedMatchSubmitting || !state?.inWager || !state.matchId || !state.playerSlot) return;
@@ -1993,13 +1995,15 @@ async function submitTimedOutMatch(completionMessage = 'Time expired. Your lates
     await submitMatchScore(state.matchId, state.playerSlot, score, true);
     state.gameOverReported = true;
     state.inWager = false;
-    exitGameFullscreen();
-    stopAllGames();
-    currentView = 'hub';
-    currentGameId = null;
-    hubPanel = 'results';
-    render();
-    alert(completionMessage);
+    if (exitAfterSubmission) {
+      exitGameFullscreen();
+      stopAllGames();
+      currentView = 'hub';
+      currentGameId = null;
+      hubPanel = 'results';
+      render();
+      alert(completionMessage);
+    }
   } catch (error) {
     console.error('Timed score submission failed', error);
     const resultEl = document.getElementById(active.resultId);
@@ -2019,7 +2023,7 @@ function updateTimedMatchTimer(timerEl) {
   const remaining = new Date(state.matchStartedAt).getTime() + (active?.timeoutMs || MATCH_TIMEOUT_MS) - Date.now();
   timerEl.textContent = remaining > 0 ? `Time ${formatMatchClock(remaining)}` : 'Time expired';
   timerEl.classList.toggle('play-timer-expired', remaining <= 30000);
-  if (remaining <= 0) void submitTimedOutMatch();
+  if (remaining <= 0) void submitTimedOutMatch(undefined, null, currentGameId !== 'rainline');
 }
 
 function showPlayConfirmation({ title, message, confirmText }) {
@@ -3936,12 +3940,30 @@ function markRainlineReady() {
   document.getElementById('rainline-loading')?.classList.remove('active');
 }
 
+function finishRainlineAfterContinue() {
+  if (rainlineContinuePending) return;
+  rainlineContinuePending = true;
+  const wasPaid = Boolean(rainlineState?.matchId);
+  void Promise.resolve(rainlineFinalSubmit).finally(() => {
+    exitGameFullscreen();
+    stopAllGames();
+    currentView = 'hub';
+    currentGameId = null;
+    if (wasPaid) hubPanel = 'results';
+    render();
+    rainlineFinalSubmit = null;
+    rainlineContinuePending = false;
+  });
+}
+
 function mountRainline() {
   const root = document.getElementById("game-root");
   clearRainlineBootWatchdog();
   cancelRainlineReload();
   rainlineBootAttempts = 0;
   rainlineReady = false;
+  rainlineFinalSubmit = null;
+  rainlineContinuePending = false;
   const practiceTrack = RAINLINE_TRACK_IDS[Math.floor(Math.random() * RAINLINE_TRACK_IDS.length)] || "city";
   const gameUrl = rainlineState?.inWager && rainlineState.matchId
     ? `games/rainline/dist/index.html?arcade=1&v=1&seed=${encodeURIComponent(rainlineState.matchId)}`
@@ -4021,13 +4043,7 @@ function mountRainline() {
       return;
     }
     if (event.data.type === 'rainline-continue') {
-      if (!rainlineState?.inWager) {
-        exitGameFullscreen();
-        stopAllGames();
-        currentView = 'hub';
-        currentGameId = null;
-        render();
-      }
+      finishRainlineAfterContinue();
       return;
     }
     if (event.data.type === 'rainline-started') {
@@ -4045,7 +4061,7 @@ function mountRainline() {
         const message = event.data.reason === 'timeout'
           ? 'Time expired. Your current drift score was submitted.'
           : 'Finished. Your total drift score was submitted.';
-        void submitTimedOutMatch(message, score);
+        rainlineFinalSubmit = submitTimedOutMatch(message, score, false);
       } else {
         const resultEl = document.getElementById("rainline-wager-result");
         if (resultEl) resultEl.textContent = `${event.data.reason === 'timeout' ? 'Time expired' : 'Finished'} · Final score ${score}.`;
@@ -4238,6 +4254,8 @@ function stopAllGames() {
   rainlineBootAttempts = 0;
   rainlineReady = false;
   rainlineHiddenAt = 0;
+  rainlineFinalSubmit = null;
+  rainlineContinuePending = false;
   rainlineState = null;
 }
 
