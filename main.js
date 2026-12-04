@@ -4040,6 +4040,7 @@ function mountRainline() {
     if (scoreEl) scoreEl.textContent = String(score);
     handleRainlineProgress(score);
     if (event.data.type === 'rainline-gameover') {
+      document.getElementById('play-toolbar')?.remove();
       if (rainlineState?.inWager) {
         const message = event.data.reason === 'timeout'
           ? 'Time expired. Your current drift score was submitted.'

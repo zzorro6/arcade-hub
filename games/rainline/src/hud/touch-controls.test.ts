@@ -22,12 +22,12 @@ test('steering, throttle and brake are held, menu actions are tapped', () => {
   }
 });
 
-test('embedded driving puts nitro and brake on the gas swipe instead of separate buttons', () => {
+test('embedded driving puts nitro and handbrake on the gas swipe with a separate brake', () => {
   const codes = touchLayout(false, false).map((button) => button.code);
   assert.ok(codes.includes('ArrowUp'));
+  assert.ok(codes.includes('ArrowDown'));
   assert.ok(codes.includes('Space'));
   assert.ok(!codes.includes('ShiftLeft'));
-  assert.ok(!codes.includes('ArrowDown'));
   assert.ok(!codes.includes('ArrowLeft'));
   assert.ok(!codes.includes('ArrowRight'));
 });

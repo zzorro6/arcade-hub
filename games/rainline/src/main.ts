@@ -336,7 +336,7 @@ async function boot(): Promise<void> {
     const heading = reason === 'finish' ? 'Finished' : 'Time expired';
     const detail = lapSeconds === null ? 'Your current score was submitted' : `Finish ${formatLapTime(lapSeconds)} · score submitted`;
     const damageLost = Math.round(drift.damageLost), impactLost = Math.round(drift.impactLost), earned = score + damageLost + impactLost;
-    hud.finish(heading, score, detail, [['Drift points', earned.toLocaleString('en-US')], ['Damage removed', `−${damageLost.toLocaleString('en-US')}`], ['Hard hits lost', `−${impactLost.toLocaleString('en-US')}`], ['Total score', score.toLocaleString('en-US')]]);
+    hud.finish(heading, score, detail, [['Drift points', earned.toLocaleString('en-US')], ['Car damage', `−${damageLost.toLocaleString('en-US')}`], ['Drifts failed from crashing', `−${impactLost.toLocaleString('en-US')}`], ['Total score', score.toLocaleString('en-US')]]);
     arcadePost({ type: 'rainline-progress', score, seed: arcade.seed, track: info.id, version: 1 });
     arcadePost({ type: 'rainline-gameover', score, reason, seed: arcade.seed, track: info.id, version: 1 });
   }

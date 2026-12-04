@@ -68,7 +68,7 @@ const KEYS: readonly (readonly [string, string])[] = [
 const LOOK_BACK_KEYS: readonly (readonly [string, string])[] = [['Right click / C', 'Look back']];
 const KICK_KEYS: readonly (readonly [string, string])[] = [['Z', 'Kick left'], ['C', 'Kick right'], ['Right click', 'Look back']];
 const EMBEDDED_KEYS: readonly (readonly [string, string])[] = [
-  ['W / ↑', 'Throttle'], ['S', 'Brake'], ['A D / ← →', 'Steer'], ['Space / ↓', 'Handbrake'], ['Shift', 'Nitro'], ['M', 'Mute'],
+  ['W / ↑', 'Throttle'], ['S / ↓', 'Brake'], ['A D / ← →', 'Steer'], ['Space', 'Handbrake'], ['Shift', 'Nitro'], ['M', 'Mute'],
 ];
 
 const TOAST_SECONDS = 2.2;

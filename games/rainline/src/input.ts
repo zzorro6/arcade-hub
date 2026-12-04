@@ -80,9 +80,9 @@ export function createControls(target: Window): Controls {
       const stick = gamepad ? -axis(gamepad.axes[0] ?? 0) : 0;
       return {
         throttle: Math.max(down('KeyW', 'ArrowUp') ? 1 : 0, button(7)),
-        brake: Math.max(down('KeyS') ? 1 : 0, button(6)),
+        brake: Math.max(down('KeyS', 'ArrowDown') ? 1 : 0, button(6)),
         steer: Math.max(-1, Math.min(1, keySteer + stick + touchSteer)),
-        handbrake: down('Space', 'ArrowDown') || button(0) > 0.5,
+        handbrake: down('Space') || button(0) > 0.5,
         boost: down('ShiftLeft', 'ShiftRight') || button(1) > 0.5 || button(2) > 0.5,
       };
     },

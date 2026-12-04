@@ -59,13 +59,13 @@ export const DUSK_CIRCUIT: TrackLayout = {
   spacing: 1,
 };
 
-export const HARBOR_RING = driftLayout(260, 180, 0.22, 0.12, 0.08, 0.3);
-export const SWITCHBACK_LOOP = driftLayout(275, 168, 0.26, -0.15, 0.1, 1.1);
-export const DISTRICT_LOOP = driftLayout(260, 190, -0.23, 0.19, 0.1, 2.2);
-export const TERMINAL_LOOP = driftLayout(280, 160, 0.28, -0.2, 0.14, 0.8);
-export const RIDGELINE_LOOP = driftLayout(265, 175, -0.28, -0.16, 0.12, 1.8);
-export const DOCKSIDE_LOOP = driftLayout(250, 180, 0.22, 0.16, 0.1, 2.8);
-export const CRESCENT_LOOP = driftLayout(270, 185, -0.26, 0.22, 0.12, 0.1);
+export const HARBOR_RING = driftLayout(260, 180, 0.23, 0.14, 0.1, 0.3);
+export const SWITCHBACK_LOOP = driftLayout(275, 168, 0.27, -0.17, 0.12, 1.1);
+export const DISTRICT_LOOP = driftLayout(260, 190, -0.24, 0.21, 0.12, 2.2);
+export const TERMINAL_LOOP = driftLayout(280, 160, 0.29, -0.22, 0.16, 0.8);
+export const RIDGELINE_LOOP = driftLayout(265, 175, -0.29, -0.18, 0.14, 1.8);
+export const DOCKSIDE_LOOP = driftLayout(250, 180, 0.23, 0.18, 0.12, 2.8);
+export const CRESCENT_LOOP = driftLayout(270, 185, -0.27, 0.24, 0.14, 0.1);
 
 export const COAST_HIGHWAY: TrackLayout = {
   points: [
