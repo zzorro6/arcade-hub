@@ -10,4 +10,5 @@
 - The old `games/pro-golf/` implementation remains as a fallback, but is no longer linked from the hub.
 - Rainline Drift lives in `games/rainline/` and is adapted from https://github.com/marginsystems/rainline. Preserve its MIT license and `ASSETS.md` attribution. Run `npm ci`, `npm run typecheck`, and `npm run build` after changing its TypeScript, HTML, or CSS. On this Windows/Node 22 setup, TypeScript tests can run with `node --experimental-strip-types --test sim/track.test.ts sim/drift-score.test.ts sim/race.test.ts sim/car.test.ts`.
 - The hub embeds `games/rainline/dist/index.html` and keeps `dist` committed for static hosting. Paid Rainline matches use `arcade=1` plus the match ID as `seed`; both players must resolve to the same fixed traffic-free drift venue.
+- Prime Shot lives in `games/prime-shot/` as a self-contained iframe game. Check its JavaScript with `node --check games/prime-shot/src/game.js`; paid matches use `arcade=1` plus the match ID as `seed` for identical shot racks and wind.
 - Do not include the unrelated `_remove*.ps1` helper files in commits. The user prefers phone testing and does not want screenshots taken unless requested.

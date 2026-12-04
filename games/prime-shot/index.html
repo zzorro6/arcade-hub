@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#050712" />
+    <title>Prime Shot</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud" hidden>
+      <div class="top left">
+        <div class="label">Time</div>
+        <div class="value" id="clock">1:30</div>
+        <div class="sub" id="shot-label">Shot 1</div>
+      </div>
+      <div class="top center">
+        <div class="label">Wind</div>
+        <div class="wind"><span id="wind-arrow">→</span> <span id="wind-value">0.0</span></div>
+        <div class="sub" id="rack-label">Mid range</div>
+      </div>
+      <div class="top right">
+        <div class="label">Score</div>
+        <div class="value" id="score">0</div>
+        <div class="sub" id="streak">Streak ×0</div>
+      </div>
+      <div id="power"><span></span></div>
+      <div id="toast"></div>
+      <div id="hint">Pull back and release to shoot · Drag sideways to aim</div>
+    </div>
+
+    <div id="loader">
+      <div class="brand">PRIME SHOT</div>
+      <div class="loading-bar"><span></span></div>
+      <div id="loader-message">Building the arena…</div>
+    </div>
+
+    <div id="menu">
+      <div class="menu-card">
+        <div class="eyebrow">Seeded trick-shot duel</div>
+        <h1>PRIME SHOT</h1>
+        <p>Drain as many shots as you can in 90 seconds. Both paid opponents receive the same shot spots and wind.</p>
+        <div class="rules">
+          <span>Swish +50</span>
+          <span>Bank +25</span>
+          <span>Streak bonus</span>
+        </div>
+        <button id="start" type="button">Start match</button>
+        <div class="controls">Mouse/touch: pull back, aim, release</div>
+      </div>
+    </div>
+
+    <div id="result" hidden>
+      <div class="result-card">
+        <div class="eyebrow">Final score</div>
+        <h2 id="final-score">0</h2>
+        <div id="breakdown"></div>
+        <button id="continue" type="button">Continue</button>
+      </div>
+    </div>
+
+    <script type="module" src="./src/game.js"></script>
+  </body>
+</html>

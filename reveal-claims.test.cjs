@@ -9,6 +9,7 @@ const styles = fs.readFileSync(path.join(__dirname, 'styles.css'), 'utf8');
 const adminSource = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
 const sql = fs.readFileSync(path.join(__dirname, 'reveal-claims.sql'), 'utf8');
 const moneySql = fs.readFileSync(path.join(__dirname, 'money-hardening.sql'), 'utf8');
+const primeShotSource = fs.readFileSync(path.join(__dirname, 'games', 'prime-shot', 'src', 'game.js'), 'utf8');
 const helper = source.slice(source.indexOf('async function requestMatchReveal('), source.indexOf('async function loadLeaderboardForGame('));
 const matchId = '10000000-0000-4000-8000-000000000001';
 const userId = '20000000-0000-4000-8000-000000000002';
@@ -188,11 +189,35 @@ test('Rainline uses seed-selected maps, live scores, and the shared timed submis
   assert.match(source, /rainline-ready/);
   assert.match(source, /rainline-boot/);
   assert.match(source, /__rainlineBoot/);
-  assert.match(moneySql, /'night-shift','pro-golf','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','rainline'/);
   const gameCardsSource = source.match(/const gameCards = \[[\s\S]*?\n\];/)?.[0] || '';
   for (const removedId of ['flappy-race', 'speed-dash', 'avoid-germs', 'geometry-rush', 'color-rush', 'speed-minesweeper']) {
     assert.equal(gameCardsSource.includes(`id: "${removedId}"`), false);
   }
+});
+
+test('Prime Shot uses a seeded 90-second paid flow and Continue handoff', () => {
+  assert.match(source, /id: "prime-shot"/);
+  assert.match(source, /title: "Prime Shot"/);
+  assert.match(source, /mountPrimeShot\(\)/);
+  assert.match(source, /games\/prime-shot\/index\.html\?arcade=1/);
+  assert.match(source, /seed=\$\{encodeURIComponent\(primeShotState\.matchId\)\}/);
+  assert.match(source, /prime-shot-started/);
+  assert.match(source, /prime-shot-progress/);
+  assert.match(source, /prime-shot-gameover/);
+  assert.match(source, /prime-shot-continue/);
+  assert.match(primeShotSource, /prime-shot-ready/);
+  assert.match(primeShotSource, /__primeShotBoot/);
+  assert.match(primeShotSource, /prime-shot-boot/);
+  assert.match(primeShotSource, /MATCH_SECONDS = 90/);
+  assert.match(source, /finishPrimeShotAfterContinue/);
+  assert.match(source, /Promise\.resolve\(primeShotFinalSubmit\)/);
+  assert.match(source, /createCashMatchForGame\("prime-shot", cashEntry\)/);
+  assert.match(source, /updatePrimeShotCashUI\(\)/);
+  assert.match(source, /'prime-shot': primeShotState/);
+  assert.match(source, /currentGameId === 'prime-shot'/);
+  assert.match(source, /timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','rainline'/);
 });
 
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {
