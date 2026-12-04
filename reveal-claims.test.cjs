@@ -188,7 +188,11 @@ test('Rainline uses seed-selected maps, live scores, and the shared timed submis
   assert.match(source, /rainline-ready/);
   assert.match(source, /rainline-boot/);
   assert.match(source, /__rainlineBoot/);
-  assert.match(moneySql, /'pro-golf','rainline','flappy-race'/);
+  assert.match(moneySql, /'night-shift','pro-golf','rainline'/);
+  const gameCardsSource = source.match(/const gameCards = \[[\s\S]*?\n\];/)?.[0] || '';
+  for (const removedId of ['flappy-race', 'speed-dash', 'avoid-germs', 'geometry-rush', 'color-rush', 'speed-minesweeper']) {
+    assert.equal(gameCardsSource.includes(`id: "${removedId}"`), false);
+  }
 });
 
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {
@@ -212,12 +216,6 @@ test('active browser code uses server functions for all money movement', () => {
   assert.match(activeSource, /rpc_submit_match_score/);
   assert.match(activeSource, /rpc_sweep_match/);
   assert.match(activeSource, /rpc_claim_free_spin/);
-  assert.match(activeSource, /rpc_join_race/);
-  assert.match(activeSource, /rpc_race_ready/);
-  assert.match(activeSource, /rpc_race_begin/);
-  assert.match(activeSource, /rpc_race_click/);
-  assert.match(activeSource, /rpc_race_forfeit/);
-  assert.match(activeSource, /rpc_race_cancel/);
   assert.match(activeSource, /rpc_reveal_race/);
   assert.match(activeSource, /rpc_request_withdrawal/);
   assert.doesNotMatch(activeSource, /SQUARE_APPLICATION_ID|create-square-payment|square\.js/);

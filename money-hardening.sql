@@ -273,7 +273,8 @@ DECLARE
   v_joined integer;
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION 'Sign in to play' USING ERRCODE='42501'; END IF;
-  IF p_game_id IS NULL OR p_wager NOT IN (50,100,500,1000) OR p_max_players NOT IN (2,3) THEN
+  IF p_game_id NOT IN ('night-shift','pro-golf','rainline')
+     OR p_wager NOT IN (50,100,500,1000) OR p_max_players NOT IN (2,3) THEN
     RAISE EXCEPTION 'Invalid match entry';
   END IF;
 
@@ -340,7 +341,7 @@ DECLARE
   v_match_id uuid;
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION 'Sign in to play' USING ERRCODE='42501'; END IF;
-  IF p_game_id NOT IN ('avoid-germs','night-shift','geometry-rush','color-rush','speed-minesweeper','pro-golf','rainline','flappy-race')
+  IF p_game_id NOT IN ('night-shift','pro-golf','rainline')
      OR p_entry NOT IN (0.50,1,2,5,10,20) THEN
     RAISE EXCEPTION 'Invalid cash match entry';
   END IF;
@@ -761,6 +762,8 @@ BEGIN
     DELETE FROM public.race_participants WHERE id = v_stale.participant_id;
     UPDATE public.race_lobbies SET current_players = (SELECT count(*) FROM public.race_participants WHERE lobby_id = v_stale.id) WHERE id = v_stale.id;
   END LOOP;
+
+  RAISE EXCEPTION 'Speed Dash has been retired' USING ERRCODE='22023';
 
   <<join_retry>>
   LOOP

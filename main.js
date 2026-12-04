@@ -1577,51 +1577,9 @@ async function loadCashActivity() {
 
 const gameCards = [
   {
-    id: "flappy-race",
-    title: "Flappy Race",
-    description: "Side-scrolling skill race. Highest score wins.",
-    mode: "1v1 skill",
-    comingSoon: false,
-  },
-  {
-    id: "speed-dash",
-    title: "Speed Dash",
-    description: "Click fast to sprint! Race against others in real-time.",
-    mode: "Live multiplayer",
-    comingSoon: false,
-  },
-  {
-    id: "avoid-germs",
-    title: "Avoid the Germs",
-    description: "Dodge chasing germs and collect rings to beat your high score.",
-    mode: "1v1 skill",
-    comingSoon: false,
-  },
-  {
-    id: "night-shift",
-    title: "Night Shift",
-    description: "First-person zombie survival. Endless escalating waves — no one finishes, highest wave/kills wins.",
-    mode: "1v1 skill",
-    comingSoon: false,
-  },
-  {
-    id: "geometry-rush",
-    title: "Geometry Rush",
-    description: "Fast-paced side-scrolling jumper. Time your jumps past spikes and blocks, chain combos off orbs — one hit ends the run, highest score wins.",
-    mode: "1v1 skill",
-    comingSoon: false,
-  },
-  {
-    id: "color-rush",
-    title: "Color Rush",
-    description: "One-tap endless climber. Switch your color to match each spinning ring as you pass — one mismatch ends the run, highest score wins.",
-    mode: "1v1 skill",
-    comingSoon: false,
-  },
-  {
-    id: "speed-minesweeper",
-    title: "Speed Minesweeper",
-    description: "Timed 9x9 mine-sweeper. Reveal cells fast for bigger points — hit one mine and the run ends instantly. Both players get the same board.",
+    id: "rainline",
+    title: "Street Drift",
+    description: "Timed 3D drift tournament through tight neon city circuits. Both players get the same map — link drifts, build multipliers, and bank the highest score.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -1633,9 +1591,9 @@ const gameCards = [
     comingSoon: false,
   },
   {
-    id: "rainline",
-    title: "Street Drift",
-    description: "Timed 3D drift tournament through tight neon city circuits. Both players get the same map — link drifts, build multipliers, and bank the highest score.",
+    id: "night-shift",
+    title: "Night Shift",
+    description: "First-person zombie survival. Endless escalating waves — no one finishes, highest wave/kills wins.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -1704,13 +1662,7 @@ function syncHubPanel() {
 
 function renderHub() {
   const gameArt = {
-    "flappy-race": { icon: "FLAP", image: "assets/flappy-race-cover.png", category: "action" },
-    "speed-dash": { icon: "DASH", category: "live" },
-    "avoid-germs": { icon: "GERMS", image: "games/avoid-the-germs/assets/background.png", category: "action" },
     "night-shift": { icon: "NIGHT", category: "action" },
-    "geometry-rush": { icon: "GEO", category: "action" },
-    "color-rush": { icon: "COLOR", category: "puzzle" },
-    "speed-minesweeper": { icon: "MINES", category: "puzzle" },
     "pro-golf": { icon: "GOLF", category: "sports" },
     "rainline": { icon: "DRIFT", category: "sports" },
   };
@@ -1729,9 +1681,7 @@ function renderHub() {
 
     <nav class="hub-category-bar" aria-label="Game categories">
       <button class="hub-category active" data-game-filter="all">All</button>
-      <button class="hub-category" data-game-filter="live"><span class="live-dot"></span>Live</button>
       <button class="hub-category" data-game-filter="action">Action</button>
-      <button class="hub-category" data-game-filter="puzzle">Puzzle</button>
       <button class="hub-category" data-game-filter="sports">Sports</button>
     </nav>
 
@@ -1750,7 +1700,7 @@ function renderHub() {
               <div class="game-card-media">
                 ${art.image ? `<img src="${art.image}" alt="" class="game-card-image" />` : ""}
                 <div class="game-card-art"><span>${art.icon}</span></div>
-                ${index < 2 ? `<span class="game-ribbon">${index === 0 ? "Featured" : "Live"}</span>` : ""}
+                ${index < 2 ? `<span class="game-ribbon">${index === 0 ? "Featured" : "Premium"}</span>` : ""}
                 <span class="game-live-badge"><span class="live-dot"></span>${g.mode === "Live multiplayer" ? "LIVE" : "1V1"}</span>
                 <div class="game-card-overlay">
                   <div class="game-title">${g.title}</div>
@@ -1926,7 +1876,7 @@ function lockGameArea() {
   const root = document.getElementById("game-root");
   if (!root) return;
   const iframe = root.querySelector("iframe");
-  const host = iframe ? iframe.parentElement : root.querySelector("#avoid-germs-container, #speed-dash-race");
+  const host = iframe ? iframe.parentElement : root.firstElementChild;
   if (!host) return;
   if (iframe && !iframe.dataset.lockedSrc) {
     iframe.dataset.lockedSrc = iframe.src;
@@ -1937,7 +1887,6 @@ function lockGameArea() {
 }
 
 function requestCurrentGameScore() {
-  if (currentGameId === 'speed-dash') return Promise.resolve(Math.round((speedDashState?.position || 0) * 100) / 100);
   const iframe = document.querySelector('#game-root iframe');
   if (!iframe) {
     const value = Number(document.querySelector('#game-root .chicken-score')?.textContent);
@@ -2104,9 +2053,7 @@ function unlockGameArea() {
     exit.className = 'btn btn-secondary';
     exit.textContent = 'Forfeit / Exit';
     exit.onclick = async () => {
-      const states = { 'pro-golf': proGolfState, 'rainline': rainlineState, 'avoid-germs': germsState, 'night-shift': nightShiftState,
-        'geometry-rush': geometryRushState, 'color-rush': colorRushState,
-        'speed-minesweeper': speedMinesweeperState, 'flappy-race': flappyState };
+      const states = { 'pro-golf': proGolfState, 'rainline': rainlineState, 'night-shift': nightShiftState };
       const state = states[currentGameId];
       const confirmed = await showPlayConfirmation(state?.inWager
         ? {
@@ -2122,10 +2069,7 @@ function unlockGameArea() {
       if (!confirmed) return;
       exit.disabled = true;
       try {
-        if (currentGameId === 'speed-dash' && speedDashState?.lobbyId && !speedDashState.practice) {
-          const { error } = await supabaseClient.rpc('rpc_race_forfeit', { p_lobby_id: speedDashState.lobbyId });
-          if (error) throw error;
-        } else if (state?.inWager && state.matchId && state.playerSlot) {
+        if (state?.inWager && state.matchId && state.playerSlot) {
           const value = await requestCurrentGameScore();
           await submitMatchScore(state.matchId, state.playerSlot, value);
         }
@@ -2144,7 +2088,7 @@ function unlockGameArea() {
     shell?.append(toolbar);
     const warning = document.createElement('div');
     warning.id = 'play-warning';
-    warning.className = [proGolfState, rainlineState, germsState, nightShiftState, geometryRushState, colorRushState, speedMinesweeperState, flappyState].some((state) => state?.inWager) ? 'play-warning-active' : '';
+    warning.className = [proGolfState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
     warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
     shell?.append(warning);
   }
@@ -2213,25 +2157,12 @@ function renderGameScreen() {
       try { stopAllGames(); } catch (e) { console.error(e); }
       exitGameFullscreen();
       renderGameScreen();
-      if (currentGameId === 'speed-dash') document.getElementById('game-root').startPractice?.();
       unlockGameArea();
     });
   }
 
-  if (currentGameId === "flappy-race") {
-    mountFlappyRace();
-  } else if (currentGameId === "speed-dash") {
-    mountSpeedDash();
-  } else if (currentGameId === "avoid-germs") {
-    mountAvoidGerms();
-  } else if (currentGameId === "night-shift") {
+  if (currentGameId === "night-shift") {
     mountNightShift();
-  } else if (currentGameId === "geometry-rush") {
-    mountGeometryRush();
-  } else if (currentGameId === "color-rush") {
-    mountColorRush();
-  } else if (currentGameId === "speed-minesweeper") {
-    mountSpeedMinesweeper();
   } else if (currentGameId === "pro-golf") {
     mountProGolf();
   } else if (currentGameId === "rainline") {
@@ -2243,8 +2174,7 @@ function renderGameScreen() {
 
   // The game stays locked behind an overlay until the player picks Start
   // Tournament (any *-wager button) or Practice — no free preview play.
-  const inWager = [proGolfState, rainlineState, germsState, nightShiftState, geometryRushState,
-    colorRushState, speedMinesweeperState, flappyState].some((s) => s?.inWager);
+  const inWager = [proGolfState, rainlineState, nightShiftState].some((s) => s?.inWager);
   if (!inWager) lockGameArea();
   else unlockGameArea();
   shell.addEventListener("click", async (e) => {
@@ -2252,8 +2182,7 @@ function renderGameScreen() {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const check = setInterval(() => {
       if (!document.body.contains(shell)) { clearInterval(check); return; }
-      const active = [proGolfState, rainlineState, germsState, nightShiftState, geometryRushState,
-        colorRushState, speedMinesweeperState, flappyState].some((state) => state?.inWager);
+      const active = [proGolfState, rainlineState, nightShiftState].some((state) => state?.inWager);
       if (active) { clearInterval(check); unlockGameArea(); }
     }, 100);
     setTimeout(() => clearInterval(check), 30000);

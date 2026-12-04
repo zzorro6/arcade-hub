@@ -162,9 +162,9 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
   });
 
   await t.test('coin match entry, score resolution, and reveal are ledger-backed', async () => {
-    const [firstJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_coin_match('avoid-germs',100,2) AS result"));
+    const [firstJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_coin_match('night-shift',100,2) AS result"));
     const matchId = firstJoin.result.match.id;
-    const [secondJoin] = await as(loser, 'authenticated', () => query("SELECT public.rpc_join_coin_match('avoid-germs',100,2) AS result"));
+    const [secondJoin] = await as(loser, 'authenticated', () => query("SELECT public.rpc_join_coin_match('night-shift',100,2) AS result"));
     assert.equal(secondJoin.result.player_slot, 'player2');
     await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 200]));
     const [resolved] = await as(loser, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true) AS result', [matchId, 'player2', 100]));
@@ -249,21 +249,11 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     await assert.rejects(as(winner, 'authenticated', () => query('SELECT public.rpc_claim_free_spin()')), /cooling down/);
   });
 
-  await t.test('race entry, server click, finish, forfeit, and reveal are controlled', async () => {
-    const [joinOne] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_race(100,1,'CASH',2) AS result"));
-    const lobbyId = joinOne.result.lobby.id;
-    const [joinTwo] = await as(loser, 'authenticated', () => query("SELECT public.rpc_join_race(100,1,'CASH',2) AS result"));
-    assert.equal(joinTwo.result.lobby.id, lobbyId);
-    await as(winner, 'authenticated', () => query('SELECT public.rpc_race_ready($1)', [lobbyId]));
-    await query("UPDATE public.race_lobbies SET countdown_started_at=now()-interval '5 seconds' WHERE id=$1", [lobbyId]);
-    await as(loser, 'authenticated', () => query('SELECT public.rpc_race_begin($1)', [lobbyId]));
-    await query('UPDATE public.race_participants SET position=99.9 WHERE lobby_id=$1 AND player_id=$2', [lobbyId, winner]);
-    const [click] = await as(winner, 'authenticated', () => query('SELECT public.rpc_race_click($1) AS result', [lobbyId]));
-    assert.equal(click.result.finished, true);
-    const [claim] = await as(winner, 'authenticated', () => query('SELECT public.rpc_reveal_race($1) AS result', [lobbyId]));
-    assert.equal(claim.result.outcome, 'won');
-    assert.equal(Number(claim.result.payout_amount), 1.7);
-    assert.equal((await balance(house)).cash, 0.3);
+  await t.test('retired race entry is blocked while existing reveals remain available', async () => {
+    await assert.rejects(
+      as(winner, 'authenticated', () => query("SELECT public.rpc_join_race(100,1,'CASH',2) AS result")),
+      /Speed Dash has been retired/
+    );
   });
 
   await t.test('withdrawals require KYC and admin review refunds rejects', async () => {
