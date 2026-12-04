@@ -1947,7 +1947,9 @@ async function submitTimedOutMatch(completionMessage = 'Time expired. Your lates
   try {
     let score = Number.isSafeInteger(scoreOverride) && scoreOverride >= 0
       ? scoreOverride
-      : Number(document.getElementById(active.scoreId)?.textContent);
+      : Number.isSafeInteger(state.latestScore) && state.latestScore >= 0
+        ? state.latestScore
+        : Number(document.getElementById(active.scoreId)?.textContent);
     if (!Number.isSafeInteger(scoreOverride)) {
       try {
         score = await requestCurrentGameScore();
@@ -3877,6 +3879,7 @@ function mountPrimeShot() {
       if (!Number.isSafeInteger(score) || score < 0 || score > 10000) return;
       const scoreEl = document.getElementById("prime-shot-score");
       if (scoreEl) scoreEl.textContent = String(score);
+      if (primeShotState) primeShotState.latestScore = score;
       document.getElementById('play-toolbar')?.remove();
       if (primeShotState?.inWager) {
         primeShotFinalSubmit = submitTimedOutMatch('Time expired. Your final Prime Shot score was submitted.', score, false);
@@ -3951,6 +3954,7 @@ async function handlePrimeShotWagerClick() {
       matchId: match.id,
       playerSlot: slot,
       gameOverReported: false,
+      latestScore: 0,
       cashEntry,
       matchStartedAt: matchPlayerStartedAt(match, slot) || new Date().toISOString(),
       provablyFairId: match.provablyFairId || null,
@@ -3963,7 +3967,7 @@ async function handlePrimeShotWagerClick() {
     const scoreEl = document.getElementById("prime-shot-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("prime-shot-wager-result");
-    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both players get the same shot order and wind.`;
+    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both players get the same seeded shot layout.`;
     const pfEl = document.getElementById("prime-shot-provably-fair");
     if (pfEl && primeShotState.serverSeedHash) {
       pfEl.style.display = "block";
@@ -3980,6 +3984,7 @@ async function handlePrimeShotWagerClick() {
 
 async function handlePrimeShotProgress(score) {
   if (!supabaseClient || !currentUser || !primeShotState?.inWager || !primeShotState.matchId || !primeShotState.playerSlot) return;
+  primeShotState.latestScore = score;
   try {
     await submitMatchScore(primeShotState.matchId, primeShotState.playerSlot, score, false);
   } catch (err) {

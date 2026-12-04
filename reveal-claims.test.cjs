@@ -202,6 +202,12 @@ test('Prime Shot uses a seeded 90-second paid flow and Continue handoff', () => 
   assert.match(source, /mountPrimeShot\(\)/);
   assert.match(source, /games\/prime-shot\/index\.html\?arcade=1/);
   assert.match(source, /seed=\$\{encodeURIComponent\(primeShotState\.matchId\)\}/);
+  assert.match(source, /latestScore: 0/);
+  assert.match(source, /primeShotState\.latestScore = score/);
+  assert.match(source, /submitMatchScore\(primeShotState\.matchId, primeShotState\.playerSlot, score, false\)/);
+  assert.match(primeShotSource, /rngFor\(`\$\{seed\}:racks`\)/);
+  assert.match(primeShotSource, /for \(let i = racks\.length - 1; i > 0; i--\)/);
+  assert.match(primeShotSource, /Math\.floor\(rackRng\(\) \* \(i \+ 1\)\)/);
   assert.match(source, /prime-shot-started/);
   assert.match(source, /prime-shot-progress/);
   assert.match(source, /prime-shot-gameover/);
