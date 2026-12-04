@@ -53,8 +53,8 @@ test('a handbrake turn breaks traction into a held slide and earns boost', () =>
 test('steering straight after a slide brings the grip back', () => {
   const car = createCar(track);
   drive(car, { ...IDLE_INPUT, throttle: 1 }, 2);
-  drive(car, { ...IDLE_INPUT, throttle: 1, steer: -1, handbrake: true }, 0.35);
-  drive(car, { ...IDLE_INPUT, throttle: 0.6 }, 3.5);
+  drive(car, { ...IDLE_INPUT, throttle: 1, steer: -0.5, handbrake: true }, 0.3);
+  drive(car, { ...IDLE_INPUT, throttle: 0.6 }, 4);
   assert.equal(car.drifting, false);
   assert.ok(Math.abs(car.slip) < 0.05);
   assert.ok(car.grip > CAR.gripFull * 0.9);

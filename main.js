@@ -3981,7 +3981,7 @@ function mountRainline() {
         ></iframe>
         <div id="rainline-loading" class="rainline-loading" aria-live="polite"></div>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Cross the finish line on the same seed-selected map as your opponent. You have up to 5 minutes; timeout submits your current drift score. Rotate your phone to landscape. Swipe the steering bar, hold Gas, swipe up for nitro or down to brake, and use Handbrake for long slides. Damage removes points and hard crashes lose the active drift.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Cross the finish line on the same seed-selected map as your opponent. You have up to 5 minutes; timeout submits your current drift score. Rotate your phone to landscape. Swipe the steering bar, hold Gas, swipe up for nitro or down for handbrake, and use Brake for normal slowing. Damage removes points and hard crashes lose the active drift.</div>
       <div class="small-text" id="rainline-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="rainline-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>

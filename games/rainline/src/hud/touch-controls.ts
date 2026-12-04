@@ -37,7 +37,7 @@ const KICKS: readonly TouchButton[] = [
 ];
 
 export const touchLayout = (kicks: boolean, menu = true): readonly TouchButton[] => {
-  const driving = menu ? DRIVING : DRIVING.filter((button) => button.cluster !== 'menu' && button.cluster !== 'steer' && button.code !== 'ShiftLeft');
+  const driving = menu ? DRIVING : DRIVING.filter((button) => button.cluster !== 'menu' && button.cluster !== 'steer' && button.code !== 'ShiftLeft' && button.code !== 'Space');
   return kicks ? [...driving, ...KICKS] : driving;
 };
 
