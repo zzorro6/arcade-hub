@@ -289,7 +289,7 @@ function startMatch() {
   hud.hidden = false;
   score = shotNumber = streak = 0;
   shotPoints = swishBonus = streakBonus = speedBonus = lastSpeedGain = 0;
-  speedEl.textContent = 'Speed +0';
+  speedEl.textContent = 'Last shot speed +0';
   remaining = MATCH_SECONDS;
   scoreEl.textContent = '0';
   updateBreakdownScore();
@@ -322,7 +322,7 @@ function finishShot(made) {
     const streakGain = Math.min(100, Math.max(0, streak - 1) * 25);
     const speedGain = Math.max(0, Math.min(75, Math.round(75 - (shotPlan?.elapsedMs || 0) / 18)));
     lastSpeedGain = speedGain;
-    speedEl.textContent = `Speed +${speedGain}`;
+    speedEl.textContent = `Last shot speed +${speedGain}`;
     const gained = currentRack.points + (swish ? 50 : 0) + streakGain + speedGain;
     shotPoints += currentRack.points;
     swishBonus += swish ? 50 : 0;
@@ -505,8 +505,16 @@ function onCancel() {
   aimLine.visible = false;
 }
 
+function sendContinue() {
+  window.parent.postMessage({ type: 'prime-shot-continue', seed }, '*');
+}
 $('start').addEventListener('click', startMatch);
-$('continue').addEventListener('click', () => window.parent.postMessage({ type: 'prime-shot-continue', seed }, '*'));
+$('continue').addEventListener('click', sendContinue);
+$('continue').addEventListener('pointerup', sendContinue);
+$('continue').addEventListener('touchend', (event) => {
+  event.preventDefault();
+  sendContinue();
+}, { passive: false });
 addEventListener('mousedown', onDown);
 addEventListener('mousemove', onMove);
 addEventListener('mouseup', onUp);
