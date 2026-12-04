@@ -21,7 +21,7 @@ const RIM_RADIUS = 0.46;
 const $ = (id) => document.getElementById(id);
 const hud = $('hud'), loader = $('loader'), menu = $('menu'), result = $('result');
 const clockEl = $('clock'), scoreEl = $('score'), streakEl = $('streak'), shotEl = $('shot-label');
-const windArrowEl = $('wind-arrow'), windValueEl = $('wind-value'), rackEl = $('rack-label');
+const rackEl = $('rack-label'), rackPointsEl = $('rack-points');
 const powerEl = $('power'), powerMarker = powerEl.querySelector('.marker'), toastEl = $('toast'), hintEl = $('hint');
 
 function hashSeed(text) {
@@ -41,7 +41,6 @@ function rngFor(text) {
   return () => next() / 4294967296;
 }
 const rackRng = rngFor(`${seed}:racks`);
-const windRng = rngFor(`${seed}:wind`);
 
 const RACKS = [
   { name: 'Free throw', points: 100, playerX: 0, hoopX: 0, hoopZ: -7.2 },
@@ -62,7 +61,7 @@ let started = false, ended = false, dragging = false, ballLive = false;
 let dragStart = null, dragNow = null, dragStartedAt = 0, dragPower = 0, activePointerId = null;
 let score = 0, shotNumber = 0, streak = 0;
 let shotPoints = 0, swishBonus = 0, streakBonus = 0, speedBonus = 0;
-let remaining = MATCH_SECONDS, currentRack = racks[0], wind = 0;
+let remaining = MATCH_SECONDS, currentRack = racks[0];
 let velocity = new THREE.Vector3();
 let shotPlan = null;
 let shotTouched = { rim: false, board: false, ground: false };
@@ -147,6 +146,23 @@ function buildScene() {
     const x = -6.2 + i * 0.58;
     roundedBox(0.32, 0.6 + (i % 3) * 0.16, 0.3, [0x1e40af, 0x334155, 0x7c2d12][i % 3], x, 0.7, -15.7 + (i % 2) * 0.35);
   }
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < 4; row++) {
+      const x = side * (6.2 + row * 0.52);
+      const y = 0.28 + row * 0.34;
+      roundedBox(0.42, 0.22, 12.5, 0x172554, x, y, -7.4);
+      for (let seat = 0; seat < 15; seat++) {
+        const fan = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.42 + ((seat + row) % 3) * 0.07, 0.28),
+          new THREE.MeshStandardMaterial({ color: [0x38bdf8, 0xf97316, 0x64748b, 0xfacc15][(seat + row) % 4], roughness: 0.7 })
+        );
+        fan.position.set(x, y + 0.32, -12.9 + seat * 0.78);
+        fan.castShadow = true;
+        scene.add(fan);
+      }
+    }
+    roundedBox(0.16, 0.18, 12.7, side < 0 ? 0x38bdf8 : 0xf59e0b, side * 5.85, 0.42, -7.4, 0.9);
+  }
   const title = makeTextSprite('PRIME SHOT', '#fbbf24');
   title.position.set(0, 5.3, -15.8);
   scene.add(title);
@@ -197,7 +213,6 @@ function buildScene() {
 
 function resetShot() {
   currentRack = racks[shotNumber % racks.length];
-  wind = (windRng() - 0.5) * (shotNumber < 2 ? 1.4 : 3.2);
   shotTouched = { rim: false, board: false, ground: false };
   shotPlan = null;
   ballLive = false;
@@ -205,25 +220,29 @@ function resetShot() {
   ball.position.set(currentRack.playerX, 1.15, 1.1);
   hoopGroup.position.set(currentRack.hoopX + currentRack.jitter, 3.05, currentRack.hoopZ);
   shotEl.textContent = `Shot ${shotNumber + 1}`;
-  rackEl.textContent = `${currentRack.name} · ${currentRack.points} pts`;
-  windValueEl.textContent = Math.abs(wind).toFixed(1);
-  windArrowEl.textContent = Math.abs(wind) < 0.35 ? '·' : wind > 0 ? '→' : '←';
+  rackEl.textContent = currentRack.name;
+  rackPointsEl.textContent = `${currentRack.points}`;
   updateCamera(0);
   aimLine.visible = false;
 }
 
 function shotQuality(power) {
-  if (power >= 0.55 && power <= 0.68) return 'perfect';
-  if (power >= 0.43 && power <= 0.81) return 'near';
+  if (power >= 0.58 && power <= 0.65) return 'perfect';
+  if (power >= 0.43 && power <= 0.78) return 'near';
   return 'miss';
 }
 
 function plannedShot(power) {
   const quality = shotQuality(power);
   const side = shotNumber % 2 === 0 ? 1 : -1;
-  if (quality === 'perfect') return { quality, errorX: 0, errorZ: 0 };
-  if (quality === 'near') return { quality, errorX: side * RIM_RADIUS * 0.95, errorZ: 0 };
-  return { quality, errorX: side * (RIM_RADIUS * 1.8 + Math.abs(power - 0.62) * 0.65), errorZ: power < 0.43 ? 0.7 : -0.55 };
+  if (quality === 'perfect') return { quality, trick: 'swish', errorX: 0, errorZ: 0 };
+  if (quality === 'near') {
+    const trick = shotNumber % 2 === 0 ? 'board' : 'rim';
+    return trick === 'board'
+      ? { quality, trick, errorX: side * 0.18, errorZ: -0.48 }
+      : { quality, trick, errorX: side * RIM_RADIUS * 0.95, errorZ: 0 };
+  }
+  return { quality, trick: 'miss', errorX: side * (RIM_RADIUS * 1.8 + Math.abs(power - 0.62) * 0.65), errorZ: power < 0.43 ? 0.7 : -0.55 };
 }
 
 function launchVelocity(plan = plannedShot(dragPower)) {
@@ -231,7 +250,7 @@ function launchVelocity(plan = plannedShot(dragPower)) {
   const target = new THREE.Vector3(hoop.x + plan.errorX, hoop.y, hoop.z + plan.errorZ);
   const targetDistance = Math.hypot(target.x - ball.position.x, target.z - ball.position.z);
   const flight = 1.08 + targetDistance * 0.035;
-  const vx = (target.x - ball.position.x - 0.5 * wind * flight * flight) / flight;
+  const vx = (target.x - ball.position.x) / flight;
   const vz = (target.z - ball.position.z) / flight;
   const vy = (target.y - ball.position.y + 0.5 * GRAVITY * flight * flight) / flight;
   return new THREE.Vector3(vx, vy, vz);
@@ -246,7 +265,7 @@ function updateAimLine() {
   for (let i = 0; i < 24; i++) {
     const t = i * step;
     points.push(new THREE.Vector3(
-      p.x + v.x * t + 0.5 * wind * t * t,
+      p.x + v.x * t,
       p.y + v.y * t - 0.5 * GRAVITY * t * t,
       p.z + v.z * t
     ));
@@ -265,7 +284,7 @@ function startMatch() {
   scoreEl.textContent = '0';
   updateBreakdownScore();
   resetShot();
-  hintEl.textContent = 'Pull down and release in the green · Keep holding at the edge to charge';
+  hintEl.textContent = 'Swipe up and release in the green · Yellow rims or banks in for less';
   lastTime = performance.now();
   window.parent.postMessage({ type: 'prime-shot-started', seed }, '*');
 }
@@ -326,7 +345,6 @@ function endMatch() {
 function updateBall(dt) {
   const previous = ball.position.clone();
   velocity.y -= GRAVITY * dt;
-  velocity.x += wind * dt;
   ball.position.addScaledVector(velocity, dt);
   ball.rotation.x -= velocity.z * dt * 2.2;
   ball.rotation.z += velocity.x * dt * 2.2;
@@ -336,9 +354,17 @@ function updateBall(dt) {
   const dz = ball.position.z - hoop.z;
   const radial = Math.hypot(dx, dz);
 
-  if (velocity.y < 0 && previous.y > hoop.y && ball.position.y <= hoop.y && shotPlan?.quality === 'perfect' && radial < RIM_RADIUS * 0.72) {
-    finishShot(true);
-    return;
+  if (velocity.y < 0 && previous.y > hoop.y && ball.position.y <= hoop.y) {
+    if (shotPlan?.quality === 'perfect' && radial < RIM_RADIUS * 0.72) {
+      finishShot(true);
+      return;
+    }
+    if (shotPlan?.quality === 'near' && radial < RIM_RADIUS * 1.2) {
+      if (shotPlan.trick === 'board') shotTouched.board = true;
+      else shotTouched.rim = true;
+      finishShot(true);
+      return;
+    }
   }
   if (Math.abs(ball.position.y - hoop.y) < 0.17 && radial > RIM_RADIUS * 0.76 && radial < RIM_RADIUS * 1.22) {
     shotTouched.rim = true;
@@ -391,7 +417,7 @@ function tick(now) {
     if (ballLive) updateBall(dt);
   }
   if (dragging) {
-    updateDragPower(now);
+    updateDragPower();
     updateAimLine();
   }
   updateCamera(dt);
@@ -403,12 +429,10 @@ function pointerPoint(event) {
   const touch = event.changedTouches?.[0] || event.touches?.[0] || event;
   return { x: touch.clientX, y: touch.clientY };
 }
-function updateDragPower(now = performance.now()) {
-  const pull = Math.max(0, dragNow.y - dragStart.y);
-  const pullPower = Math.min(0.62, pull / Math.max(1, innerHeight) * 1.55);
-  const heldPower = Math.max(0, (now - dragStartedAt) / 1000) * 0.24;
-  dragPower = Math.min(1, pullPower + heldPower);
-  powerMarker.style.bottom = `${dragPower * 100}%`;
+function updateDragPower() {
+  const pull = Math.max(0, dragStart.y - dragNow.y);
+  dragPower = Math.min(1, pull / Math.max(1, innerHeight * 0.34));
+  powerMarker.style.left = `${dragPower * 100}%`;
 }
 
 function onDown(event) {
@@ -420,7 +444,7 @@ function onDown(event) {
   dragStart = dragNow = pointerPoint(event);
   dragStartedAt = performance.now();
   dragPower = 0;
-  powerMarker.style.bottom = '0%';
+  powerMarker.style.left = '0%';
   powerEl.classList.add('active');
 }
 function onMove(event) {
@@ -438,7 +462,7 @@ function onUp(event) {
   dragging = false;
   powerEl.classList.remove('active');
   aimLine.visible = false;
-  const distance = dragNow.y - dragStart.y;
+  const distance = dragStart.y - dragNow.y;
   if (distance < 14) return;
   shotPlan = { ...plannedShot(dragPower), elapsedMs: performance.now() - dragStartedAt };
   velocity = launchVelocity(shotPlan);

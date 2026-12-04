@@ -1587,7 +1587,7 @@ const gameCards = [
   {
     id: "prime-shot",
     title: "Prime Shot",
-    description: "90-second seeded 3D trick-shot duel. Pull back, aim through wind, and chain swishes, banks, and streak bonuses on the same shot order as your opponent.",
+    description: "90-second seeded 3D trick-shot duel. Swipe up to charge, release in the green, and chain perfect, rim, bank, speed, and streak bonuses on the same shot order as your opponent.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -3843,7 +3843,7 @@ function mountPrimeShot() {
       <div class="pro-golf-frame-wrap prime-shot-frame-wrap">
         <iframe id="prime-shot-iframe" title="Prime Shot" src="${gameUrl}" allow="autoplay"></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Score as many baskets as possible in 90 seconds. Pull down to charge the shot meter and release in the green for perfect power; keep holding at the screen edge to charge more. Perfect, quick, and streaked makes earn bonuses.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Score as many baskets as possible in 90 seconds. Swipe up to charge the shot meter and release in the green for a perfect swish; yellow releases can rim or bank in for fewer points. Quick and streaked makes earn bonuses.</div>
       <div class="small-text" id="prime-shot-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="prime-shot-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>
