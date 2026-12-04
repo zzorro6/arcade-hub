@@ -246,17 +246,17 @@ function plannedShot(power) {
   const side = shotNumber % 2 === 0 ? 1 : -1;
   if (quality === 'perfect') return { quality, trick: 'swish', errorX: 0, errorZ: 0 };
   if (quality === 'near') {
-    const trick = shotNumber % 2 === 0 ? 'board' : 'rim';
+    const trick = power < 0.58 ? 'rim' : 'board';
     return trick === 'board'
-      ? { quality, trick, errorX: side * 0.18, errorZ: -0.48 }
-      : { quality, trick, errorX: side * RIM_RADIUS * 0.95, errorZ: 0 };
+      ? { quality, trick, errorX: 0, errorZ: -0.48, targetY: 0.48 }
+      : { quality, trick, errorX: 0, errorZ: RIM_RADIUS * 0.95, targetY: 0.02 };
   }
-  return { quality, trick: 'miss', errorX: side * (RIM_RADIUS * 1.8 + Math.abs(power - 0.62) * 0.65), errorZ: power < 0.43 ? 0.7 : -0.55 };
+  return { quality, trick: 'miss', errorX: side * (RIM_RADIUS * 1.8 + Math.abs(power - 0.62) * 0.65), errorZ: power < 0.43 ? 0.7 : -0.55, targetY: 0 };
 }
 
 function launchVelocity(plan = plannedShot(dragPower)) {
   const hoop = hoopGroup.position;
-  const target = new THREE.Vector3(hoop.x + plan.errorX, hoop.y, hoop.z + plan.errorZ);
+  const target = new THREE.Vector3(hoop.x + plan.errorX, hoop.y + (plan.targetY || 0), hoop.z + plan.errorZ);
   const targetDistance = Math.hypot(target.x - ball.position.x, target.z - ball.position.z);
   const flight = 1.08 + targetDistance * 0.035;
   const vx = (target.x - ball.position.x) / flight;
@@ -294,7 +294,7 @@ function startMatch() {
   scoreEl.textContent = '0';
   updateBreakdownScore();
   resetShot();
-  hintEl.textContent = 'Swipe up and release in the green · Yellow rims or banks in for less';
+  hintEl.textContent = 'Swipe up · Low yellow rims in · High yellow banks in';
   lastTime = performance.now();
   window.parent.postMessage({ type: 'prime-shot-started', seed }, '*');
 }
