@@ -102,6 +102,7 @@ function buildScene() {
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   $('app').appendChild(renderer.domElement);
+  bindSurfaceInput(renderer.domElement);
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07101f);
@@ -509,15 +510,26 @@ $('continue').addEventListener('click', () => window.parent.postMessage({ type: 
 addEventListener('mousedown', onDown);
 addEventListener('mousemove', onMove);
 addEventListener('mouseup', onUp);
-addEventListener('touchstart', onDown, { passive: false });
-addEventListener('touchmove', onMove, { passive: false });
-addEventListener('touchend', onUp, { passive: false });
-addEventListener('touchcancel', onCancel);
+addEventListener('touchstart', onDown, { passive: false, capture: true });
+addEventListener('touchmove', onMove, { passive: false, capture: true });
+addEventListener('touchend', onUp, { passive: false, capture: true });
+addEventListener('touchcancel', onCancel, { capture: true });
+document.addEventListener('touchmove', (event) => event.preventDefault(), { passive: false, capture: true });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
+function bindSurfaceInput(surface) {
+  surface.style.touchAction = 'none';
+  surface.addEventListener('touchstart', onDown, { passive: false });
+  surface.addEventListener('touchmove', onMove, { passive: false });
+  surface.addEventListener('touchend', onUp, { passive: false });
+  surface.addEventListener('touchcancel', onCancel);
+  surface.addEventListener('mousedown', onDown);
+}
+document.addEventListener('mousemove', onMove);
+document.addEventListener('mouseup', onUp);
 window.addEventListener('message', (event) => {
   if (event.source !== window.parent) return;
   if (event.data?.type === 'arcade-score-request') {
