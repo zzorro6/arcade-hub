@@ -31,6 +31,9 @@ let actors = [], contractIndex = -1, contractAge = 0, contractDuration = 5.8, re
 let started = false, ended = false, remaining = MATCH_SECONDS, score = 0, streak = 0, perfectCount = 0;
 let hitPoints = 0, perfectBonus = 0, streakBonus = 0, speedBonus = 0;
 let aim = { x: 0, y: 1.7, px: 0, py: 0 }, dragging = false, dragStarted = 0, toastTimer = null, lastTime = performance.now();
+const aimNdc = new THREE.Vector2();
+const raycaster = new THREE.Raycaster();
+const actorCenter = new THREE.Vector3();
 const beams = [];
 
 function contractSpec(index) {
@@ -161,6 +164,8 @@ function updateActors(dt) {
 }
 function setAim(point) {
   aim.px = point.clientX - innerWidth / 2; aim.py = point.clientY - innerHeight / 2;
+  aimNdc.x = (point.clientX / innerWidth) * 2 - 1;
+  aimNdc.y = -(point.clientY / innerHeight) * 2 + 1;
   aim.x = clamp(aim.px / (innerWidth * 0.12), -4.2, 4.2);
   aim.y = clamp(2.1 - aim.py / (innerHeight * 0.12), 0.45, 4.3);
   scope.style.setProperty('--aim-x', `${aim.px}px`); scope.style.setProperty('--aim-y', `${aim.py}px`);
@@ -168,16 +173,19 @@ function setAim(point) {
 function fire() {
   if (!started || ended || resolving || !actors.length) return;
   resolving = true;
+  camera.updateMatrixWorld(true);
+  raycaster.setFromCamera(aimNdc, camera);
   let best = null, bestDist = Infinity;
   for (const actor of actors) {
-    const distance = Math.hypot(actor.x - aim.x, actor.y + 0.25 - aim.y);
+    actorCenter.set(actor.x, actor.y + 0.25, actor.z);
+    const distance = Math.sqrt(raycaster.ray.distanceSqToPoint(actorCenter));
     if (distance < bestDist) { best = actor; bestDist = distance; }
   }
   const beamGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 2.35, 3.4), new THREE.Vector3(aim.x, aim.y, -11.5)]);
   const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.9 }));
   scene.add(beam); beams.push({ mesh: beam, life: 0.28 }); pulseLight.position.set(aim.x, aim.y, -10); pulseLight.intensity = 22;
   const releaseMs = performance.now() - dragStarted;
-  if (bestDist > 0.48) { streak = 0; showToast('SHOT MISSED'); updateScore(); return; }
+  if (bestDist > 0.58) { streak = 0; showToast('SHOT MISSED'); updateScore(); return; }
   if (best.kind !== 'target') { streak = 0; showToast(best.kind === 'civilian' ? 'WRONG TARGET' : 'GUARD ALERT'); updateScore(); return; }
   if (!targetExposed(best)) { streak = 0; showToast('SHIELDED'); updateScore(); return; }
   const exposure = ((contractAge + best.spec.shieldOffset) % best.spec.shieldCycle) / best.spec.shieldCycle;
