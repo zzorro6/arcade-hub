@@ -269,8 +269,19 @@
       arcadeFinished = true;
       document.getElementById('arcade-continue').hidden = false;
       const breakdown = document.getElementById('arcade-breakdown');
+      const pointRows = [
+        ['Distance', `${fmt(res.distance)} m`, res.distancePoints],
+        ['Coins', `${fmt(res.coins)} collected`, res.stats.coinPoints],
+        ['Jump bonuses', `${fmt(res.stats.hurdles)} hurdles`, res.stats.hurdlePoints],
+        ['Slide bonuses', `${fmt(res.stats.bars)} bars`, res.stats.barPoints],
+        ['Pit bonuses', `${fmt(res.stats.pits)} pits`, res.stats.pitPoints],
+        ['Fence bonuses', `${fmt(res.stats.fences)} fences`, res.stats.fencePoints],
+        ['Train roof bonuses', `${fmt(res.stats.roofs)} roofs`, res.stats.roofPoints],
+        ['Roof hop bonuses', `${fmt(res.stats.hops)} hops`, res.stats.hopPoints],
+        ['Near-miss bonuses', `${fmt(res.stats.near)} near misses`, res.stats.nearPoints],
+      ];
       breakdown.hidden = false;
-      breakdown.innerHTML = `<div class="arcade-final"><span>Final score</span><b>${fmt(res.score)}</b></div><div><span>Distance</span><b>${fmt(res.distance)} m</b></div><div><span>Coins</span><b>${fmt(res.coins)} × 10 = ${fmt(res.coins * 10)}</b></div><div><span>Tricks</span><b>${fmt(res.stats.tricks)}</b></div><div><span>Near misses</span><b>${fmt(res.stats.near)}</b></div><div><span>Best combo</span><b>×${fmt(res.combo || 0)}</b></div><div><span>Powerups used</span><b>${fmt(res.stats.powers)}</b></div><div><span>Clean run</span><b>${fmt(res.stats.clean)} m</b></div><div><span>Run time</span><b>${Math.floor(res.time / 60)}:${String(Math.floor(res.time % 60)).padStart(2, '0')}</b></div>`;
+      breakdown.innerHTML = `<div class="arcade-final"><span>Final score</span><b>${fmt(res.score)}</b></div>` + pointRows.map(([label, detail, points]) => `<div><span>${label}<small>${detail}</small></span><b>${fmt(points || 0)}</b></div>`).join('') + `<div class="arcade-total"><span>Total</span><b>${fmt(res.distancePoints + res.stats.coinPoints + res.stats.hurdlePoints + res.stats.barPoints + res.stats.pitPoints + res.stats.fencePoints + res.stats.roofPoints + res.stats.hopPoints + res.stats.nearPoints)}</b></div><div class="arcade-stats"><span>Jumps</span><b>${fmt(res.stats.jumps)}</b></div><div class="arcade-stats"><span>Slides</span><b>${fmt(res.stats.slides)}</b></div><div class="arcade-stats"><span>Best combo</span><b>×${fmt(res.combo || 0)}</b></div><div class="arcade-stats"><span>Powerups used</span><b>${fmt(res.stats.powers)}</b></div><div class="arcade-stats"><span>Run time</span><b>${Math.floor(res.time / 60)}:${String(Math.floor(res.time % 60)).padStart(2, '0')}</b></div>`;
       window.parent.postMessage({ type: 'velocity-run-gameover', score: res.score, seed: params.get('seed') || 'practice' }, '*');
     }
     if (rec.record) A.play('record');

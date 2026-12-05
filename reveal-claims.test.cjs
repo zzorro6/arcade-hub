@@ -296,6 +296,12 @@ test('Velocity Run uses a seeded endless paid flow and Continue handoff', () => 
   assert.match(velocityRunSource, /arcade-score-request/);
   assert.match(velocityRunSource, /arcade-score-request/);
   assert.match(velocityRunSource, /arcade-breakdown/);
+  assert.match(velocityRunSource, /Jump bonuses/);
+  assert.match(velocityRunSource, /Slide bonuses/);
+  assert.match(velocityRunSource, /Pit bonuses/);
+  assert.match(velocityRunCoreSource, /hurdlePoints/);
+  assert.match(velocityRunCoreSource, /barPoints/);
+  assert.match(velocityRunCoreSource, /pitPoints/);
   assert.doesNotMatch(velocityRunSource, /run\.t >= 300/);
   assert.match(source, /finishVelocityRunAfterContinue/);
   assert.match(source, /Promise\.resolve\(velocityRunFinalSubmit\)/);

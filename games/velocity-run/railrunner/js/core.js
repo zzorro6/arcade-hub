@@ -500,6 +500,7 @@
       jumps: 0, slides: 0, lanes: 0, powers: 0, roofs: 0, hops: 0, near: 0, tricks: 0, bestCombo: 0,
       jets: 0, boards: 0, hurdles: 0, bars: 0, pits: 0, fences: 0, keys: 0, bumps: 0, districts: 1,
       saves: 0,                // the board saved the player
+      coinPoints: 0, hurdlePoints: 0, barPoints: 0, pitPoints: 0, fencePoints: 0, roofPoints: 0, hopPoints: 0, nearPoints: 0,
       clean: null,             // metres run before the first crash or board save (null - none yet)
       firstCoinZ: null,
     };
@@ -572,7 +573,9 @@
   function trick(run, kind) {
     run.combo = run.comboT > 0 ? run.combo + 1 : 1;
     run.comboT = C.COMBO_TIME;
-    run.score += C.TRICK_POINTS * run.combo * mult(run);
+    const points = C.TRICK_POINTS * run.combo * mult(run);
+    run.score += points;
+    run.stats[kind + 'Points'] = (run.stats[kind + 'Points'] || 0) + points;
     run.stats.tricks++;
     if (run.combo > run.stats.bestCombo) run.stats.bestCombo = run.combo;
     run.events.push('trick:' + kind);
@@ -846,7 +849,9 @@
         c.takenAt = run.t;
         run.coins += 1;
         if (run.stats.firstCoinZ === null) run.stats.firstCoinZ = run.z;
-        run.score += C.COIN_POINTS * mult(run);
+        const points = C.COIN_POINTS * mult(run);
+        run.score += points;
+        run.stats.coinPoints += points;
         run.events.push('coin');
       }
     }
@@ -1002,7 +1007,7 @@
 
   function result(run) {
     return {
-      score: run.score, coins: run.coins, keys: run.keys, distance: Math.floor(run.z - C.START_Z),
+      score: run.score, coins: run.coins, keys: run.keys, distance: Math.floor(run.z - C.START_Z), distancePoints: Math.floor(run.points),
       deathBy: run.deathBy, time: run.t, combo: run.stats.bestCombo, seed: run.seed,
       stats: Object.assign({}, run.stats, { clean: run.stats.clean === null ? Math.floor(run.z - C.START_Z) : run.stats.clean }),
     };
