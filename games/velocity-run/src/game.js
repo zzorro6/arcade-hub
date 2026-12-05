@@ -15,7 +15,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function hashSeed(text) { let h = 1779033703 ^ text.length; for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); } return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return (h ^= h >>> 16) >>> 0; }; }
 const rngFor = (text) => { const next = hashSeed(text); return () => next() / 4294967296; };
 
-let renderer, scene, camera, player, shield;
+let renderer, scene, camera, player, shield, playerParts = {};
 let started = false, ended = false, remaining = MATCH_SECONDS, score = 0, distance = 0, lives = 3, streak = 0, cores = 0, nearMisses = 0, speedBonus = 0;
 let laneIndex = 1, targetLane = 1, playerY = 0, verticalVelocity = 0, sliding = false, slideUntil = 0, invulnerableUntil = 0;
 let speed = 18, eventIndex = 0, nextEventDistance = 35, lastTime = performance.now(), toastTimer = null, lastProgressSent = 0;
@@ -38,6 +38,11 @@ function buildScene() {
   materials.gold = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
   materials.red = new THREE.MeshBasicMaterial({ color: 0xef4444 });
   materials.dark = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.35 });
+  materials.paint = new THREE.MeshPhysicalMaterial({ color: 0x2563eb, roughness: 0.2, metalness: 0.35, clearcoat: 0.9 });
+  materials.glass = new THREE.MeshPhysicalMaterial({ color: 0x93c5fd, roughness: 0.08, metalness: 0.05, transmission: 0.25, transparent: true, opacity: 0.7 });
+  materials.tire = new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.7 });
+  materials.hazard = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35, metalness: 0.2 });
+  materials.concrete = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 });
   mesh(new THREE.BoxGeometry(8, 0.22, 150), materials.floor, 0, -0.12, -65);
   for (const x of LANES) mesh(new THREE.BoxGeometry(0.035, 0.025, 150), materials.cyan, x, 0.025, -65);
   mesh(new THREE.BoxGeometry(0.22, 2.4, 150), materials.dark, -3.8, 1.05, -65); mesh(new THREE.BoxGeometry(0.22, 2.4, 150), materials.dark, 3.8, 1.05, -65);
@@ -49,7 +54,16 @@ function buildScene() {
     mesh(new THREE.BoxGeometry(0.08, 0.08, 3.2), materials.dark, 3.7, 1.4, -2.4, part);
   }
   player = new THREE.Group(); scene.add(player);
-  mesh(new THREE.CapsuleGeometry(0.32, 0.72, 6, 18), new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.18, metalness: 0.18, clearcoat: 0.9 }), 0, 0.82, 0, player);
+  const suit = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.25, clearcoat: 0.8 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xd6a27c, roughness: 0.5 });
+  const gear = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.25 });
+  playerParts.torso = mesh(new THREE.CapsuleGeometry(0.25, 0.62, 6, 18), suit, 0, 1.0, 0, player);
+  playerParts.head = mesh(new THREE.SphereGeometry(0.2, 18, 14), skin, 0, 1.58, 0, player);
+  playerParts.visor = mesh(new THREE.BoxGeometry(0.28, 0.08, 0.05), materials.glass, 0, 1.59, -0.16, player);
+  playerParts.leftArm = mesh(new THREE.CapsuleGeometry(0.07, 0.48, 5, 10), suit, -0.34, 1.05, 0, player);
+  playerParts.rightArm = mesh(new THREE.CapsuleGeometry(0.07, 0.48, 5, 10), suit, 0.34, 1.05, 0, player);
+  playerParts.leftLeg = mesh(new THREE.CapsuleGeometry(0.08, 0.56, 5, 10), gear, -0.14, 0.36, 0, player);
+  playerParts.rightLeg = mesh(new THREE.CapsuleGeometry(0.08, 0.56, 5, 10), gear, 0.14, 0.36, 0, player);
   shield = mesh(new THREE.TorusGeometry(0.55, 0.025, 8, 40), new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.45 }), 0, 0.84, 0, player); shield.rotation.x = Math.PI / 2;
   setBoot('scene'); loader.hidden = true; menu.hidden = false; boot.ready = true; window.parent.postMessage({ type: 'velocity-run-ready' }, '*');
 }
@@ -57,21 +71,48 @@ function eventSpec(index) {
   const rng = rngFor(`${seed}:event:${index}`);
   const lanes = [0, 1, 2], type = rng();
   const primary = Math.floor(rng() * 3); lanes.splice(primary, 1);
-  return { type, lanes, primary, pickupLane: Math.floor(rng() * 3), offset: rng() * 4, hard: index > 18, phase: rng() * 10 };
+  return { type, lanes, primary, pickupLane: Math.floor(rng() * 3), offset: rng() * 4, hard: index > 18, phase: rng() * 10, drift: (rng() < 0.5 ? -1 : 1) * (0.35 + rng() * 0.35), vehicle: rng() < 0.45 ? 'truck' : 'car' };
 }
-function addObstacle(kind, lane, z) {
-  const x = LANES[lane]; let item;
-  if (kind === 'block') item = mesh(new THREE.BoxGeometry(1.55, 2.2, 0.75), materials.red, x, 1.1, z);
-  else if (kind === 'jump') item = mesh(new THREE.BoxGeometry(1.7, 0.62, 0.45), materials.magenta, x, 0.55, z);
-  else item = mesh(new THREE.BoxGeometry(1.75, 0.16, 0.45), materials.gold, x, 1.55, z);
-  objects.push({ kind, lane, mesh: item, scored: false, hit: false });
+function makeVehicle(kind, color, x, z) {
+  const group = new THREE.Group(); group.position.set(x, 0, z); scene.add(group);
+  const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.2, metalness: 0.35, clearcoat: 0.85 });
+  const length = kind === 'truck' ? 3.4 : 2.15, height = kind === 'truck' ? 1.35 : 0.7;
+  mesh(new THREE.BoxGeometry(1.55, height, length), paint, 0, height / 2 + 0.22, 0, group);
+  if (kind === 'truck') mesh(new THREE.BoxGeometry(1.45, 0.82, 0.9), materials.concrete, 0, height + 0.72, -length * 0.18, group);
+  else mesh(new THREE.BoxGeometry(1.05, 0.48, 0.95), materials.glass, 0, height + 0.48, -0.1, group);
+  for (const sx of [-0.82, 0.82]) for (const sz of [-length * 0.32, length * 0.32]) {
+    const wheel = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 16), materials.tire, sx, 0.24, sz, group);
+    wheel.rotation.z = Math.PI / 2;
+  }
+  mesh(new THREE.BoxGeometry(0.26, 0.09, 0.05), materials.gold, -0.48, height * 0.7, length / 2 + 0.03, group);
+  mesh(new THREE.BoxGeometry(0.26, 0.09, 0.05), materials.gold, 0.48, height * 0.7, length / 2 + 0.03, group);
+  return group;
+}
+function addObstacle(kind, lane, z, spec) {
+  const x = LANES[lane]; let item, width = 0.85;
+  if (kind === 'car' || kind === 'truck') { item = makeVehicle(kind, kind === 'truck' ? 0xf97316 : 0x2563eb, x, z); width = kind === 'truck' ? 1.05 : 0.9; }
+  else if (kind === 'jump') {
+    item = new THREE.Group(); item.position.set(x, 0, z); scene.add(item);
+    mesh(new THREE.BoxGeometry(1.55, 0.22, 0.28), materials.concrete, 0, 0.34, 0, item);
+    mesh(new THREE.BoxGeometry(1.4, 0.12, 0.32), materials.hazard, 0, 0.72, 0, item);
+    mesh(new THREE.BoxGeometry(0.12, 0.72, 0.24), materials.concrete, -0.65, 0.36, 0, item);
+    mesh(new THREE.BoxGeometry(0.12, 0.72, 0.24), materials.concrete, 0.65, 0.36, 0, item);
+    width = 0.78;
+  } else {
+    item = new THREE.Group(); item.position.set(x, 0, z); scene.add(item);
+    mesh(new THREE.BoxGeometry(1.7, 0.08, 0.18), materials.magenta, 0, 1.55, 0, item);
+    mesh(new THREE.BoxGeometry(0.08, 1.55, 0.08), materials.dark, -0.82, 0.78, 0, item);
+    mesh(new THREE.BoxGeometry(0.08, 1.55, 0.08), materials.dark, 0.82, 0.78, 0, item);
+    width = 0.85;
+  }
+  objects.push({ kind, lane, mesh: item, scored: false, hit: false, width, drift: kind === 'car' || kind === 'truck' ? spec.drift : 0, phase: spec.phase });
 }
 function addCore(lane, z, y = 0.85) { const item = mesh(new THREE.OctahedronGeometry(0.28, 0), materials.gold, LANES[lane], y, z); objects.push({ kind: 'core', lane, mesh: item, scored: false, hit: false }); }
 function spawnEvent() {
   const spec = eventSpec(eventIndex++); const baseZ = -112 - spec.offset;
-  if (spec.type < 0.34) { addObstacle('block', spec.lanes[0], baseZ); addObstacle('jump', spec.lanes[1], baseZ - 3.5); }
-  else if (spec.type < 0.67) { addObstacle('slide', spec.primary, baseZ); addObstacle('block', spec.hard ? spec.lanes[0] : spec.primary === 0 ? 2 : 0, baseZ - 4); }
-  else { addObstacle('jump', spec.primary, baseZ); addObstacle('slide', spec.hard ? spec.lanes[0] : spec.primary === 1 ? 2 : 1, baseZ - 5); }
+  if (spec.type < 0.34) { addObstacle(spec.vehicle, spec.lanes[0], baseZ, spec); addObstacle('jump', spec.lanes[1], baseZ - 4.5, spec); }
+  else if (spec.type < 0.67) { addObstacle('slide', spec.primary, baseZ, spec); addObstacle(spec.vehicle, spec.hard ? spec.lanes[0] : spec.primary === 0 ? 2 : 0, baseZ - 5, spec); }
+  else { addObstacle('jump', spec.primary, baseZ, spec); addObstacle(spec.vehicle === 'truck' ? 'car' : 'truck', spec.hard ? spec.lanes[0] : spec.primary === 1 ? 2 : 1, baseZ - 6, spec); }
   for (let i = 0; i < 3; i++) addCore(spec.pickupLane, baseZ - 2 - i * 1.35, i === 1 ? 1.15 : 0.85);
 }
 function showToast(text) { toastEl.textContent = text; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 800); }
@@ -89,12 +130,20 @@ function updatePlayer(dt, now) {
   if (playerY > 0 || verticalVelocity > 0) { playerY += verticalVelocity * dt; verticalVelocity -= 12.5 * dt; if (playerY <= 0) { playerY = 0; verticalVelocity = 0; } }
   player.position.set(LANES[0] + (LANES[2] - LANES[0]) * laneIndex / 2, playerY, 0);
   player.scale.y += ((sliding ? 0.55 : 1) - player.scale.y) * dt * 12;
+  const runCycle = distance * 0.42;
+  playerParts.leftArm.rotation.x = Math.sin(runCycle) * 0.75;
+  playerParts.rightArm.rotation.x = -Math.sin(runCycle) * 0.75;
+  playerParts.leftLeg.rotation.x = -Math.sin(runCycle) * 0.85;
+  playerParts.rightLeg.rotation.x = Math.sin(runCycle) * 0.85;
+  playerParts.torso.rotation.x = sliding ? -0.8 : playerY > 0 ? 0.18 : Math.sin(runCycle * 2) * 0.04;
   shield.material.opacity = now < invulnerableUntil ? 0.9 : 0.28;
 }
 function updateObjects(dt) {
   for (let i = objects.length - 1; i >= 0; i--) {
     const obj = objects[i]; obj.mesh.position.z += speed * dt; obj.mesh.rotation.y += obj.kind === 'core' ? dt * 4 : 0;
-    if (!obj.hit && Math.abs(obj.mesh.position.z) < 0.8 && obj.lane === targetLane) {
+    if (obj.drift) obj.mesh.position.x = LANES[obj.lane] + Math.sin(distance * 0.055 + obj.phase) * obj.drift;
+    const overlapsLane = obj.drift ? Math.abs(obj.mesh.position.x - player.position.x) < obj.width : obj.lane === targetLane;
+    if (!obj.hit && Math.abs(obj.mesh.position.z) < 0.8 && overlapsLane) {
       if (obj.kind === 'core') { obj.hit = true; scene.remove(obj.mesh); objects.splice(i, 1); cores++; streak++; score += 60 + Math.min(150, streak * 8); updateScore(); continue; }
       const safe = obj.kind === 'jump' ? playerY > 0.72 : obj.kind === 'slide' ? sliding : false;
       if (!safe) { obj.hit = true; crash(); }

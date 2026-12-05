@@ -1603,7 +1603,7 @@ const gameCards = [
   {
     id: "velocity-run",
     title: "Velocity Run",
-    description: "Endless seeded 3D tunnel duel. Swipe lanes, jump barriers, slide under lasers, and survive the exact same obstacle stream as your opponent.",
+    description: "Endless seeded 3D highway duel. Dodge moving traffic, jump barriers, slide under gates, and survive the exact same obstacle stream as your opponent.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -4238,8 +4238,8 @@ function mountVelocityRun() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
   const gameUrl = velocityRunState?.inWager && velocityRunState.matchId
-    ? `games/velocity-run/index.html?arcade=1&v=5&seed=${encodeURIComponent(velocityRunState.matchId)}`
-    : `games/velocity-run/index.html?arcade=1&v=5&seed=${encodeURIComponent(practiceSeed)}`;
+    ? `games/velocity-run/index.html?arcade=1&v=6&seed=${encodeURIComponent(velocityRunState.matchId)}`
+    : `games/velocity-run/index.html?arcade=1&v=6&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
@@ -4265,7 +4265,7 @@ function mountVelocityRun() {
       <div class="pro-golf-frame-wrap velocity-run-frame-wrap">
         <iframe id="velocity-run-iframe" title="Velocity Run" src="${gameUrl}" allow="autoplay"></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Run an endless seeded tunnel for up to 5 minutes. Swipe lanes, jump, slide, collect cores, and chain near misses; three crashes end the run.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Run an endless seeded highway for up to 5 minutes. Dodge moving cars, jump barriers, slide under gates, collect cores, and chain near misses; three crashes end the run.</div>
       <div class="small-text" id="velocity-run-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="velocity-run-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>`;
@@ -4368,7 +4368,7 @@ async function handleVelocityRunWagerClick() {
     });
     await loadCurrentUser();
     const iframe = document.getElementById("velocity-run-iframe");
-    if (iframe) iframe.src = `games/velocity-run/index.html?arcade=1&v=5&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) iframe.src = `games/velocity-run/index.html?arcade=1&v=6&seed=${encodeURIComponent(match.id)}`;
     const scoreEl = document.getElementById("velocity-run-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("velocity-run-wager-result");
