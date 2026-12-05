@@ -23,6 +23,13 @@ const hud = $('hud'), loader = $('loader'), menu = $('menu'), result = $('result
 const clockEl = $('clock'), scoreEl = $('score'), streakEl = $('streak'), shotEl = $('shot-label');
 const rackEl = $('rack-label'), rackPointsEl = $('rack-points'), speedEl = $('speed-bonus');
 const powerEl = $('power'), powerMarker = powerEl.querySelector('.marker'), toastEl = $('toast'), hintEl = $('hint');
+const powerZones = {
+  redLeft: powerEl.querySelector('.red.left'),
+  yellowLeft: powerEl.querySelector('.yellow.left'),
+  green: powerEl.querySelector('.green'),
+  yellowRight: powerEl.querySelector('.yellow.right'),
+  redRight: powerEl.querySelector('.red.right'),
+};
 
 function hashSeed(text) {
   let h = 1779033703 ^ text.length;
@@ -228,6 +235,7 @@ function resetShot() {
   velocity.set(0, 0, 0);
   ball.position.set(currentRack.playerX, 1.15, 1.1);
   hoopGroup.position.set(currentRack.hoopX + currentRack.jitter, 3.05, currentRack.hoopZ);
+  renderShotWindow();
   shotEl.textContent = `Shot ${shotNumber + 1}`;
   rackEl.textContent = currentRack.name;
   rackPointsEl.textContent = `${currentRack.points}`;
@@ -235,9 +243,42 @@ function resetShot() {
   aimLine.visible = false;
 }
 
-function shotQuality(power) {
-  if (power >= 0.58 && power <= 0.62) return 'perfect';
-  if (power >= 0.52 && power <= 0.68) return 'near';
+function shotWindow(rack = currentRack) {
+  const distance = Math.hypot(rack.hoopX + rack.jitter - rack.playerX, rack.hoopZ - 1.1);
+  const distanceT = Math.min(1, Math.max(0, (distance - 7.8) / 6.7));
+  const difficultyT = Math.min(1, Math.max(0, (rack.points - 100) / 220));
+  const center = 0.52 + distanceT * 0.2;
+  const green = 0.04 - difficultyT * 0.01;
+  const yellow = 0.06 - difficultyT * 0.02;
+  return {
+    center,
+    green,
+    yellow,
+    perfectMin: center - green / 2,
+    perfectMax: center + green / 2,
+    nearMin: center - green / 2 - yellow,
+    nearMax: center + green / 2 + yellow,
+  };
+}
+
+function renderShotWindow() {
+  const window = shotWindow();
+  powerZones.redLeft.style.left = '0%';
+  powerZones.redLeft.style.width = `${window.nearMin * 100}%`;
+  powerZones.yellowLeft.style.left = `${window.nearMin * 100}%`;
+  powerZones.yellowLeft.style.width = `${window.yellow * 100}%`;
+  powerZones.green.style.left = `${window.perfectMin * 100}%`;
+  powerZones.green.style.width = `${window.green * 100}%`;
+  powerZones.yellowRight.style.left = `${window.perfectMax * 100}%`;
+  powerZones.yellowRight.style.width = `${window.yellow * 100}%`;
+  powerZones.redRight.style.left = `${window.nearMax * 100}%`;
+  powerZones.redRight.style.width = `${(1 - window.nearMax) * 100}%`;
+}
+
+function shotQuality(power, rack = currentRack) {
+  const window = shotWindow(rack);
+  if (power >= window.perfectMin && power <= window.perfectMax) return 'perfect';
+  if (power >= window.nearMin && power <= window.nearMax) return 'near';
   return 'miss';
 }
 
@@ -246,7 +287,7 @@ function plannedShot(power) {
   const side = shotNumber % 2 === 0 ? 1 : -1;
   if (quality === 'perfect') return { quality, trick: 'swish', errorX: 0, errorZ: 0 };
   if (quality === 'near') {
-    const trick = power < 0.58 ? 'rim' : 'board';
+    const trick = power < shotWindow().center ? 'rim' : 'board';
     return trick === 'board'
       ? { quality, trick, errorX: 0, errorZ: -0.48, targetY: 0.48 }
       : { quality, trick, errorX: 0, errorZ: RIM_RADIUS * 0.95, targetY: 0.02 };
