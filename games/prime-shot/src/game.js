@@ -103,6 +103,25 @@ function makeTextSprite(text, color = '#ffffff') {
   return sprite;
 }
 
+function makeFan(color, skin, phase) {
+  const fan = new THREE.Group();
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.38, 0.24),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.72 })
+  );
+  torso.position.y = 0.16;
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.105, 10, 8),
+    new THREE.MeshStandardMaterial({ color: skin, roughness: 0.65 })
+  );
+  head.position.y = 0.43;
+  torso.castShadow = head.castShadow = true;
+  fan.add(torso, head);
+  fan.userData.baseY = 0;
+  fan.userData.phase = phase;
+  return fan;
+}
+
 function makeTextPlane(text, color = '#ffffff', width = 2, height = 0.7) {
   const canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = 160;
@@ -183,36 +202,51 @@ function buildScene() {
   logo.position.set(0, 0.08, -5.8);
   scene.add(logo);
 
-  // Arena walls, LEDs, and crowd silhouettes.
+  // Arena bowl, LEDs, railings, ceiling trusses, and animated crowd.
   roundedBox(14, 0.25, 1, 0x0f172a, 0, 0.15, -16.4);
   roundedBox(14, 0.18, 1, 0x38bdf8, 0, 1.4, -16.55, 0.85);
-  for (let i = 0; i < 22; i++) {
-    const x = -6.2 + i * 0.58;
-    roundedBox(0.32, 0.6 + (i % 3) * 0.16, 0.3, [0x1e40af, 0x334155, 0x7c2d12][i % 3], x, 0.7, -15.7 + (i % 2) * 0.35);
+  for (let row = 0; row < 3; row++) {
+    const y = 1.45 + row * 0.42;
+    const z = -15.6 - row * 0.22;
+    roundedBox(12.8, 0.16, 0.28, 0x172554, 0, y - 0.26, z);
+    for (let seat = 0; seat < 24; seat++) {
+      const fan = makeFan(
+        [0x38bdf8, 0xf97316, 0x64748b, 0xfacc15, 0x1e40af][(seat + row) % 5],
+        [0xf8c8a4, 0xd69b6d, 0x8d5524, 0x5c3836][(seat + row) % 4],
+        seat * 0.67 + row * 1.4
+      );
+      fan.position.set(-6.1 + seat * 0.53, y, z + (seat % 2) * 0.08);
+      fan.userData.baseY = fan.position.y;
+      crowdFans.push(fan);
+      scene.add(fan);
+    }
   }
   for (const side of [-1, 1]) {
-    for (let row = 0; row < 4; row++) {
-      const x = side * (6.2 + row * 0.52);
+    for (let row = 0; row < 5; row++) {
+      const x = side * (6.05 + row * 0.46);
       const y = 0.28 + row * 0.34;
-      roundedBox(0.42, 0.22, 12.5, 0x172554, x, y, -7.4);
+      roundedBox(0.38, 0.2, 12.5, row % 2 ? 0x101b35 : 0x172554, x, y, -7.4);
       for (let seat = 0; seat < 15; seat++) {
-        const fan = new THREE.Mesh(
-          new THREE.BoxGeometry(0.24, 0.42 + ((seat + row) % 3) * 0.07, 0.28),
-          new THREE.MeshStandardMaterial({ color: [0x38bdf8, 0xf97316, 0x64748b, 0xfacc15][(seat + row) % 4], roughness: 0.7 })
+        const fan = makeFan(
+          [0x38bdf8, 0xf97316, 0x64748b, 0xfacc15][(seat + row) % 4],
+          [0xf8c8a4, 0xd69b6d, 0x8d5524, 0x5c3836][(seat + row * 2) % 4],
+          seat * 0.71 + row * 1.9 + side
         );
-        fan.position.set(x, y + 0.32, -12.9 + seat * 0.78);
-        fan.castShadow = true;
+        fan.position.set(x, y + 0.22, -12.9 + seat * 0.78);
         fan.userData.baseY = fan.position.y;
-        fan.userData.phase = (seat * 0.71 + row * 1.9 + side) % Math.PI;
         crowdFans.push(fan);
         scene.add(fan);
       }
     }
     roundedBox(0.16, 0.18, 12.7, side < 0 ? 0x38bdf8 : 0xf59e0b, side * 5.85, 0.42, -7.4, 0.9);
+    roundedBox(0.08, 0.08, 12.7, 0xf8fafc, side * 5.78, 1.72, -7.4, 0.75);
   }
-  const title = makeTextSprite('PRIME SHOT', '#fbbf24');
-  title.position.set(0, 5.3, -15.8);
-  scene.add(title);
+  for (const z of [-13.8, -9.5, -5.2, -0.9]) {
+    roundedBox(13.8, 0.12, 0.16, 0x26364f, 0, 6.6, z, 0.85);
+  }
+  for (const x of [-4.8, 0, 4.8]) {
+    roundedBox(0.14, 0.14, 16, 0x1e293b, x, 6.55, -7.4, 0.8);
+  }
   const scoreboard = roundedBox(4.8, 1.45, 0.18, 0x020617, 0, 4.35, -16.15, 0.96);
   scoreboard.castShadow = false;
   const boardText = makeTextPlane('PRIME  SHOT', '#fbbf24', 4.2, 1);

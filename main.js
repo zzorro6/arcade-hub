@@ -3818,8 +3818,8 @@ function mountPrimeShot() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
   const gameUrl = primeShotState?.inWager && primeShotState.matchId
-    ? `games/prime-shot/index.html?arcade=1&v=6&seed=${encodeURIComponent(primeShotState.matchId)}`
-    : `games/prime-shot/index.html?arcade=1&v=6&seed=${encodeURIComponent(practiceSeed)}`;
+    ? `games/prime-shot/index.html?arcade=1&v=7&seed=${encodeURIComponent(primeShotState.matchId)}`
+    : `games/prime-shot/index.html?arcade=1&v=7&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
@@ -3963,7 +3963,7 @@ async function handlePrimeShotWagerClick() {
     });
     await loadCurrentUser();
     const iframe = document.getElementById("prime-shot-iframe");
-    if (iframe) iframe.src = `games/prime-shot/index.html?arcade=1&v=6&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) iframe.src = `games/prime-shot/index.html?arcade=1&v=7&seed=${encodeURIComponent(match.id)}`;
     const scoreEl = document.getElementById("prime-shot-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("prime-shot-wager-result");
