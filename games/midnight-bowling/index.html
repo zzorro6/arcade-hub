@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#020617" />
+    <title>Midnight Bowling</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud" hidden>
+      <div class="top left">
+        <div class="label">Time</div>
+        <div class="value" id="clock">1:30</div>
+        <div class="sub" id="rack-label">Rack 1</div>
+      </div>
+      <div class="top center">
+        <div class="label">Pins</div>
+        <div class="value pins-value" id="pins">10</div>
+        <div class="sub" id="streak">Streak ×0</div>
+      </div>
+      <div class="top right">
+        <div class="label">Score</div>
+        <div class="value" id="score">0</div>
+        <div class="sub" id="strikes">Strikes 0</div>
+      </div>
+      <div id="throw-ui">
+        <div id="aim-guide"><i></i></div>
+        <div id="power-meter"><i></i><b></b></div>
+        <div id="power-label">SWIPE UP TO BOWL</div>
+      </div>
+      <div id="toast"></div>
+      <div id="hint">Drag sideways to aim · faster upward swipe throws harder</div>
+    </div>
+
+    <div id="loader">
+      <div class="brand">MIDNIGHT<br>BOWLING</div>
+      <div class="loading-bar"><span></span></div>
+      <div id="loader-message">Polishing the lanes…</div>
+    </div>
+
+    <div id="menu">
+      <div class="menu-card">
+        <div class="eyebrow">Seeded precision duel</div>
+        <h1>MIDNIGHT<br>BOWLING</h1>
+        <p>Bowl as many premium racks as you can in 90 seconds. Paid opponents get the exact same pin layouts.</p>
+        <div class="rules">
+          <span>Seeded racks</span>
+          <span>Pocket bonuses</span>
+          <span>Strike streaks</span>
+        </div>
+        <button id="start" type="button">Start match</button>
+        <div class="controls">Swipe up to bowl · drag left/right to aim · arrow keys + Space on PC</div>
+      </div>
+    </div>
+
+    <div id="result" hidden>
+      <div class="result-card">
+        <div class="eyebrow">Final score</div>
+        <h2 id="final-score">0</h2>
+        <div id="breakdown"></div>
+        <button id="continue" type="button">Continue</button>
+      </div>
+    </div>
+
+    <script type="module" src="./src/game.js"></script>
+  </body>
+</html>

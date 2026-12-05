@@ -1022,7 +1022,7 @@ function setCashEntryIndex(nextIndex) {
   if (typeof updateSpeedMinesweeperCashUI === "function") updateSpeedMinesweeperCashUI();
   if (typeof updateProGolfCashUI === "function") updateProGolfCashUI();
   if (typeof updatePrimeShotCashUI === "function") updatePrimeShotCashUI();
-  if (typeof updateNeonDroneCashUI === "function") updateNeonDroneCashUI();
+  if (typeof updateMidnightBowlingCashUI === "function") updateMidnightBowlingCashUI();
   if (typeof updateRainlineCashUI === "function") updateRainlineCashUI();
 }
 
@@ -1593,9 +1593,9 @@ const gameCards = [
     comingSoon: false,
   },
   {
-    id: "neon-drone",
-    title: "Neon Drone Sprint",
-    description: "90-second seeded 3D speed course. Drag to steer through neon gates, hit perfect centers, and chain streak bonuses on the exact same course as your opponent.",
+    id: "midnight-bowling",
+    title: "Midnight Bowling",
+    description: "90-second seeded 3D bowling duel. Swipe up to bowl, shape your line into the pocket, and chain strikes on the exact same pin layouts as your opponent.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -1879,10 +1879,10 @@ let primeShotState = null;
 let primeShotMessageHandler = null;
 let primeShotFinalSubmit = null;
 let primeShotContinuePending = false;
-let neonDroneState = null;
-let neonDroneMessageHandler = null;
-let neonDroneFinalSubmit = null;
-let neonDroneContinuePending = false;
+let midnightBowlingState = null;
+let midnightBowlingMessageHandler = null;
+let midnightBowlingFinalSubmit = null;
+let midnightBowlingContinuePending = false;
 let rainlineState = null;
 let rainlineMessageHandler = null;
 let rainlineBootTimer = null;
@@ -1897,7 +1897,7 @@ let rainlineContinuePending = false;
 let germsWagerMode = "cash"; // "coin" or "cash" (coin wagers hidden for now)
 const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "terminal", "ridgeline", "dockside", "crescent"];
 const PRIME_SHOT_MATCH_TIMEOUT_MS = 180000;
-const NEON_DRONE_MATCH_TIMEOUT_MS = 180000;
+const MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS = 180000;
 
 function lockGameArea() {
   const root = document.getElementById("game-root");
@@ -1948,7 +1948,7 @@ function formatMatchClock(ms) {
 function activeTimedMatch() {
   if (currentGameId === 'pro-golf') return { state: proGolfState, scoreId: 'pro-golf-score', resultId: 'pro-golf-wager-result', timeoutMs: MATCH_TIMEOUT_MS };
   if (currentGameId === 'prime-shot') return { state: primeShotState, scoreId: 'prime-shot-score', resultId: 'prime-shot-wager-result', timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS };
-  if (currentGameId === 'neon-drone') return { state: neonDroneState, scoreId: 'neon-drone-score', resultId: 'neon-drone-wager-result', timeoutMs: NEON_DRONE_MATCH_TIMEOUT_MS };
+  if (currentGameId === 'midnight-bowling') return { state: midnightBowlingState, scoreId: 'midnight-bowling-score', resultId: 'midnight-bowling-wager-result', timeoutMs: MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS };
   if (currentGameId === 'rainline') return { state: rainlineState, scoreId: 'rainline-score', resultId: 'rainline-wager-result', timeoutMs: RAINLINE_MATCH_TIMEOUT_MS };
   return null;
 }
@@ -2084,7 +2084,7 @@ function unlockGameArea() {
     exit.className = 'btn btn-secondary';
     exit.textContent = 'Forfeit / Exit';
     exit.onclick = async () => {
-      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'neon-drone': neonDroneState, 'rainline': rainlineState, 'night-shift': nightShiftState };
+      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'midnight-bowling': midnightBowlingState, 'rainline': rainlineState, 'night-shift': nightShiftState };
       const state = states[currentGameId];
       const confirmed = await showPlayConfirmation(state?.inWager
         ? {
@@ -2119,7 +2119,7 @@ function unlockGameArea() {
     shell?.append(toolbar);
     const warning = document.createElement('div');
     warning.id = 'play-warning';
-    warning.className = [proGolfState, primeShotState, neonDroneState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
+    warning.className = [proGolfState, primeShotState, midnightBowlingState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
     warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
     shell?.append(warning);
   }
@@ -2198,8 +2198,8 @@ function renderGameScreen() {
     mountProGolf();
   } else if (currentGameId === "prime-shot") {
     mountPrimeShot();
-  } else if (currentGameId === "neon-drone") {
-    mountNeonDrone();
+  } else if (currentGameId === "midnight-bowling") {
+    mountMidnightBowling();
   } else if (currentGameId === "rainline") {
     mountRainline();
   } else {
@@ -2209,7 +2209,7 @@ function renderGameScreen() {
 
   // The game stays locked behind an overlay until the player picks Start
   // Tournament (any *-wager button) or Practice — no free preview play.
-  const inWager = [proGolfState, primeShotState, neonDroneState, rainlineState, nightShiftState].some((s) => s?.inWager);
+  const inWager = [proGolfState, primeShotState, midnightBowlingState, rainlineState, nightShiftState].some((s) => s?.inWager);
   if (!inWager) lockGameArea();
   else unlockGameArea();
   shell.addEventListener("click", async (e) => {
@@ -2217,7 +2217,7 @@ function renderGameScreen() {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const check = setInterval(() => {
       if (!document.body.contains(shell)) { clearInterval(check); return; }
-      const active = [proGolfState, primeShotState, neonDroneState, rainlineState, nightShiftState].some((state) => state?.inWager);
+      const active = [proGolfState, primeShotState, midnightBowlingState, rainlineState, nightShiftState].some((state) => state?.inWager);
       if (active) { clearInterval(check); unlockGameArea(); }
     }, 100);
     setTimeout(() => clearInterval(check), 30000);
@@ -4008,140 +4008,140 @@ async function handlePrimeShotProgress(score) {
   }
 }
 
-function finishNeonDroneAfterContinue() {
-  if (neonDroneContinuePending) return;
-  neonDroneContinuePending = true;
-  const wasPaid = Boolean(neonDroneState?.matchId);
-  void Promise.resolve(neonDroneFinalSubmit).finally(() => {
+function finishMidnightBowlingAfterContinue() {
+  if (midnightBowlingContinuePending) return;
+  midnightBowlingContinuePending = true;
+  const wasPaid = Boolean(midnightBowlingState?.matchId);
+  void Promise.resolve(midnightBowlingFinalSubmit).finally(() => {
     exitGameFullscreen();
     stopAllGames();
     currentView = 'hub';
     currentGameId = null;
     if (wasPaid) hubPanel = 'results';
     render();
-    neonDroneFinalSubmit = null;
-    neonDroneContinuePending = false;
+    midnightBowlingFinalSubmit = null;
+    midnightBowlingContinuePending = false;
   });
 }
 
-function mountNeonDrone() {
+function mountMidnightBowling() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
-  const gameUrl = neonDroneState?.inWager && neonDroneState.matchId
-    ? `games/neon-drone/index.html?arcade=1&v=3&seed=${encodeURIComponent(neonDroneState.matchId)}`
-    : `games/neon-drone/index.html?arcade=1&v=3&seed=${encodeURIComponent(practiceSeed)}`;
+  const gameUrl = midnightBowlingState?.inWager && midnightBowlingState.matchId
+    ? `games/midnight-bowling/index.html?arcade=1&v=3&seed=${encodeURIComponent(midnightBowlingState.matchId)}`
+    : `games/midnight-bowling/index.html?arcade=1&v=3&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
         <div class="small-text">Score this run</div>
-        <div class="chicken-score" id="neon-drone-score">0</div>
-        <button class="btn btn-secondary" id="neon-drone-wager">Start Tournament</button>
-        <div id="neon-drone-cash-controls">
+        <div class="chicken-score" id="midnight-bowling-score">0</div>
+        <button class="btn btn-secondary" id="midnight-bowling-wager">Start Tournament</button>
+        <div id="midnight-bowling-cash-controls">
           <div class="bet-controls">
-            <button class="bet-btn" id="neon-drone-cash-down">-</button>
-            <span class="bet-label" id="neon-drone-cash-label">Entry: $1.00</span>
-            <button class="bet-btn" id="neon-drone-cash-up">+</button>
+            <button class="bet-btn" id="midnight-bowling-cash-down">-</button>
+            <span class="bet-label" id="midnight-bowling-cash-label">Entry: $1.00</span>
+            <button class="bet-btn" id="midnight-bowling-cash-up">+</button>
           </div>
-          <div class="small-text" id="neon-drone-cash-payout" style="margin-top:0.15rem; min-height:1em;">Win: $1.70</div>
+          <div class="small-text" id="midnight-bowling-cash-payout" style="margin-top:0.15rem; min-height:1em;">Win: $1.70</div>
         </div>
       </div>
       <div class="card" data-leaderboard-card="true" style="margin-top:0.5rem; margin-bottom:0.75rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Neon Drone Sprint</h3>
-          <button id="neon-drone-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
+          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Midnight Bowling</h3>
+          <button id="midnight-bowling-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
         </div>
-        <div id="neon-drone-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
+        <div id="midnight-bowling-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
       </div>
-      <div class="pro-golf-frame-wrap neon-drone-frame-wrap">
-        <iframe id="neon-drone-iframe" title="Neon Drone Sprint" src="${gameUrl}" allow="autoplay"></iframe>
+      <div class="pro-golf-frame-wrap midnight-bowling-frame-wrap">
+        <iframe id="midnight-bowling-iframe" title="Midnight Bowling" src="${gameUrl}" allow="autoplay"></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Thread neon gates for 90 seconds. Drag anywhere to steer; perfect centers, streaks, and rising speed earn more points.</div>
-      <div class="small-text" id="neon-drone-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
-      <div id="neon-drone-provably-fair" style="margin-top:0.5rem;display:none;"></div>
+      <div class="small-text" style="margin-top:0.5rem;">Bowl seeded racks for 90 seconds. Swipe up to throw; pocket hits, strikes, and streaks earn more points.</div>
+      <div class="small-text" id="midnight-bowling-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
+      <div id="midnight-bowling-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>
   `;
 
-  document.getElementById("neon-drone-wager")?.addEventListener("click", handleNeonDroneWagerClick);
-  document.getElementById("neon-drone-cash-down")?.addEventListener("click", () => decreaseCashEntry());
-  document.getElementById("neon-drone-cash-up")?.addEventListener("click", () => increaseCashEntry());
-  updateNeonDroneCashUI();
-  loadLeaderboardForGame("neon-drone", "neon-drone-leaderboard");
-  document.getElementById("neon-drone-leaderboard-refresh")?.addEventListener("click", () => {
-    loadLeaderboardForGame("neon-drone", "neon-drone-leaderboard");
+  document.getElementById("midnight-bowling-wager")?.addEventListener("click", handleMidnightBowlingWagerClick);
+  document.getElementById("midnight-bowling-cash-down")?.addEventListener("click", () => decreaseCashEntry());
+  document.getElementById("midnight-bowling-cash-up")?.addEventListener("click", () => increaseCashEntry());
+  updateMidnightBowlingCashUI();
+  loadLeaderboardForGame("midnight-bowling", "midnight-bowling-leaderboard");
+  document.getElementById("midnight-bowling-leaderboard-refresh")?.addEventListener("click", () => {
+    loadLeaderboardForGame("midnight-bowling", "midnight-bowling-leaderboard");
   });
 
-  if (neonDroneMessageHandler) window.removeEventListener("message", neonDroneMessageHandler);
-  neonDroneMessageHandler = async (event) => {
-    const iframe = document.getElementById("neon-drone-iframe");
+  if (midnightBowlingMessageHandler) window.removeEventListener("message", midnightBowlingMessageHandler);
+  midnightBowlingMessageHandler = async (event) => {
+    const iframe = document.getElementById("midnight-bowling-iframe");
     if (!iframe || event.source !== iframe.contentWindow || !event.data) return;
-    if (neonDroneState?.inWager && event.data.seed && event.data.seed !== String(neonDroneState.matchId)) return;
-    if (event.data.type === 'neon-drone-started') {
-      if (neonDroneState?.inWager) neonDroneState.matchStartedAt = new Date().toISOString();
-    } else if (event.data.type === 'neon-drone-progress') {
+    if (midnightBowlingState?.inWager && event.data.seed && event.data.seed !== String(midnightBowlingState.matchId)) return;
+    if (event.data.type === 'midnight-bowling-started') {
+      if (midnightBowlingState?.inWager) midnightBowlingState.matchStartedAt = new Date().toISOString();
+    } else if (event.data.type === 'midnight-bowling-progress') {
       const score = Number(event.data.score);
       if (Number.isSafeInteger(score) && score >= 0 && score <= 50000) {
-        const scoreEl = document.getElementById("neon-drone-score");
+        const scoreEl = document.getElementById("midnight-bowling-score");
         if (scoreEl) scoreEl.textContent = String(score);
-        void handleNeonDroneProgress(score);
+        void handleMidnightBowlingProgress(score);
       }
-    } else if (event.data.type === 'neon-drone-gameover') {
+    } else if (event.data.type === 'midnight-bowling-gameover') {
       const score = Number(event.data.score);
       if (!Number.isSafeInteger(score) || score < 0 || score > 50000) return;
-      const scoreEl = document.getElementById("neon-drone-score");
+      const scoreEl = document.getElementById("midnight-bowling-score");
       if (scoreEl) scoreEl.textContent = String(score);
-      if (neonDroneState) neonDroneState.latestScore = score;
+      if (midnightBowlingState) midnightBowlingState.latestScore = score;
       document.getElementById('play-toolbar')?.remove();
-      if (neonDroneState?.inWager) {
-        neonDroneFinalSubmit = submitTimedOutMatch('Time expired. Your final Neon Drone score was submitted.', score, false);
+      if (midnightBowlingState?.inWager) {
+        midnightBowlingFinalSubmit = submitTimedOutMatch('Time expired. Your final Midnight Bowling score was submitted.', score, false);
       }
-    } else if (event.data.type === 'neon-drone-continue') {
-      finishNeonDroneAfterContinue();
+    } else if (event.data.type === 'midnight-bowling-continue') {
+      finishMidnightBowlingAfterContinue();
     }
   };
-  window.addEventListener("message", neonDroneMessageHandler);
+  window.addEventListener("message", midnightBowlingMessageHandler);
 
-  if (neonDroneState?.inWager) {
-    document.getElementById("neon-drone-wager")?.style.setProperty('display', 'none');
-    document.getElementById("neon-drone-cash-controls")?.style.setProperty('display', 'none');
-    const pfEl = document.getElementById("neon-drone-provably-fair");
-    if (pfEl && neonDroneState.serverSeedHash) {
+  if (midnightBowlingState?.inWager) {
+    document.getElementById("midnight-bowling-wager")?.style.setProperty('display', 'none');
+    document.getElementById("midnight-bowling-cash-controls")?.style.setProperty('display', 'none');
+    const pfEl = document.getElementById("midnight-bowling-provably-fair");
+    if (pfEl && midnightBowlingState.serverSeedHash) {
       pfEl.style.display = "block";
-      pfEl.innerHTML = renderProvablyFairBadge(neonDroneState.serverSeedHash, true);
-      pfEl.onclick = () => window.showProvablyFairInfo(neonDroneState.serverSeedHash, neonDroneState.serverSeed, neonDroneState.matchId);
+      pfEl.innerHTML = renderProvablyFairBadge(midnightBowlingState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(midnightBowlingState.serverSeedHash, midnightBowlingState.serverSeed, midnightBowlingState.matchId);
     }
   }
 }
 
-function updateNeonDroneCashUI() {
+function updateMidnightBowlingCashUI() {
   const entry = getCurrentCashEntry();
   const payout = entry * 2 * 0.85;
-  const cashLabel = document.getElementById("neon-drone-cash-label");
-  const cashPayout = document.getElementById("neon-drone-cash-payout");
+  const cashLabel = document.getElementById("midnight-bowling-cash-label");
+  const cashPayout = document.getElementById("midnight-bowling-cash-payout");
   if (cashLabel) cashLabel.textContent = `Entry: $${entry.toFixed(2)}`;
   if (cashPayout) cashPayout.textContent = `Win: $${payout.toFixed(2)}`;
-  const cashUp = document.getElementById("neon-drone-cash-up");
-  const cashDown = document.getElementById("neon-drone-cash-down");
+  const cashUp = document.getElementById("midnight-bowling-cash-up");
+  const cashDown = document.getElementById("midnight-bowling-cash-down");
   if (cashUp) cashUp.disabled = currentCashEntryIndex >= CASH_ENTRY_AMOUNTS.length - 1;
   if (cashDown) cashDown.disabled = currentCashEntryIndex <= 0;
 }
 
-async function handleNeonDroneWagerClick() {
+async function handleMidnightBowlingWagerClick() {
   if (!supabaseClient || !currentUser) {
     openAuthModal("login");
     return;
   }
-  const canPlay = await checkBanBeforeGame('neon_drone');
+  const canPlay = await checkBanBeforeGame('midnight_bowling');
   if (!canPlay) return;
-  const btn = document.getElementById("neon-drone-wager");
+  const btn = document.getElementById("midnight-bowling-wager");
   if (!btn) return;
   const cashEntry = getCurrentCashEntry();
   const now = Date.now();
-  const last = lastWagerAtByGame["neon-drone"] || 0;
+  const last = lastWagerAtByGame["midnight-bowling"] || 0;
   if (now - last < WAGER_COOLDOWN_MS) {
-    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Neon Drone tournament.`);
+    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Midnight Bowling tournament.`);
     return;
   }
-  if (neonDroneState?.inWager) {
+  if (midnightBowlingState?.inWager) {
     btn.style.display = "none";
     alert("You already have an active tournament run. Finish it before starting another.");
     return;
@@ -4154,12 +4154,12 @@ async function handleNeonDroneWagerClick() {
   btn.disabled = true;
   btn.style.display = "none";
   try {
-    const match = await createCashMatchForGame("neon-drone", cashEntry);
+    const match = await createCashMatchForGame("midnight-bowling", cashEntry);
     if (!match) throw new Error("Could not create cash match.");
     const slot = match.player2_id === currentUser.id ? "player2" : "player1";
-    lastWagerAtByGame["neon-drone"] = now;
-    neonDroneState = neonDroneState || {};
-    Object.assign(neonDroneState, {
+    lastWagerAtByGame["midnight-bowling"] = now;
+    midnightBowlingState = midnightBowlingState || {};
+    Object.assign(midnightBowlingState, {
       inWager: true,
       matchId: match.id,
       playerSlot: slot,
@@ -4172,31 +4172,31 @@ async function handleNeonDroneWagerClick() {
       serverSeed: match.serverSeed || null,
     });
     await loadCurrentUser();
-    const iframe = document.getElementById("neon-drone-iframe");
-    if (iframe) iframe.src = `games/neon-drone/index.html?arcade=1&v=3&seed=${encodeURIComponent(match.id)}`;
-    const scoreEl = document.getElementById("neon-drone-score");
+    const iframe = document.getElementById("midnight-bowling-iframe");
+    if (iframe) iframe.src = `games/midnight-bowling/index.html?arcade=1&v=3&seed=${encodeURIComponent(match.id)}`;
+    const scoreEl = document.getElementById("midnight-bowling-score");
     if (scoreEl) scoreEl.textContent = "0";
-    const resultEl = document.getElementById("neon-drone-wager-result");
-    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both players get the same seeded gate course.`;
-    const pfEl = document.getElementById("neon-drone-provably-fair");
-    if (pfEl && neonDroneState.serverSeedHash) {
+    const resultEl = document.getElementById("midnight-bowling-wager-result");
+    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both players get the same seeded pin layouts.`;
+    const pfEl = document.getElementById("midnight-bowling-provably-fair");
+    if (pfEl && midnightBowlingState.serverSeedHash) {
       pfEl.style.display = "block";
-      pfEl.innerHTML = renderProvablyFairBadge(neonDroneState.serverSeedHash, true);
-      pfEl.onclick = () => window.showProvablyFairInfo(neonDroneState.serverSeedHash, null, neonDroneState.matchId);
+      pfEl.innerHTML = renderProvablyFairBadge(midnightBowlingState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(midnightBowlingState.serverSeedHash, null, midnightBowlingState.matchId);
     }
   } catch (err) {
     console.error(err);
     alert(err.message || "Failed to start wager match.");
   } finally {
-    if (btn && !(neonDroneState && neonDroneState.inWager)) btn.disabled = false;
+    if (btn && !(midnightBowlingState && midnightBowlingState.inWager)) btn.disabled = false;
   }
 }
 
-async function handleNeonDroneProgress(score) {
-  if (!supabaseClient || !currentUser || !neonDroneState?.inWager || !neonDroneState.matchId || !neonDroneState.playerSlot) return;
-  neonDroneState.latestScore = score;
+async function handleMidnightBowlingProgress(score) {
+  if (!supabaseClient || !currentUser || !midnightBowlingState?.inWager || !midnightBowlingState.matchId || !midnightBowlingState.playerSlot) return;
+  midnightBowlingState.latestScore = score;
   try {
-    await submitMatchScore(neonDroneState.matchId, neonDroneState.playerSlot, score, false);
+    await submitMatchScore(midnightBowlingState.matchId, midnightBowlingState.playerSlot, score, false);
   } catch (err) {
     console.error("Failed to submit live score", err);
   }
@@ -4601,13 +4601,13 @@ function stopAllGames() {
   primeShotContinuePending = false;
   primeShotState = null;
 
-  if (neonDroneMessageHandler) {
-    window.removeEventListener("message", neonDroneMessageHandler);
-    neonDroneMessageHandler = null;
+  if (midnightBowlingMessageHandler) {
+    window.removeEventListener("message", midnightBowlingMessageHandler);
+    midnightBowlingMessageHandler = null;
   }
-  neonDroneFinalSubmit = null;
-  neonDroneContinuePending = false;
-  neonDroneState = null;
+  midnightBowlingFinalSubmit = null;
+  midnightBowlingContinuePending = false;
+  midnightBowlingState = null;
 
   if (rainlineMessageHandler) {
     window.removeEventListener("message", rainlineMessageHandler);
@@ -5429,7 +5429,7 @@ function getWagerResultElementForGame(gameId) {
     "color-rush": "color-rush-wager-result",
     "speed-minesweeper": "speed-minesweeper-wager-result",
     "pro-golf": "pro-golf-wager-result",
-    "neon-drone": "neon-drone-wager-result",
+    "midnight-bowling": "midnight-bowling-wager-result",
     "rainline": "rainline-wager-result",
   }[gameId] || '');
 }
