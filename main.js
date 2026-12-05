@@ -4028,8 +4028,8 @@ function mountMidnightBowling() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
   const gameUrl = midnightBowlingState?.inWager && midnightBowlingState.matchId
-    ? `games/midnight-bowling/index.html?arcade=1&v=7&seed=${encodeURIComponent(midnightBowlingState.matchId)}`
-    : `games/midnight-bowling/index.html?arcade=1&v=7&seed=${encodeURIComponent(practiceSeed)}`;
+    ? `games/midnight-bowling/index.html?arcade=1&v=8&seed=${encodeURIComponent(midnightBowlingState.matchId)}`
+    : `games/midnight-bowling/index.html?arcade=1&v=8&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
@@ -4173,7 +4173,7 @@ async function handleMidnightBowlingWagerClick() {
     });
     await loadCurrentUser();
     const iframe = document.getElementById("midnight-bowling-iframe");
-    if (iframe) iframe.src = `games/midnight-bowling/index.html?arcade=1&v=7&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) iframe.src = `games/midnight-bowling/index.html?arcade=1&v=8&seed=${encodeURIComponent(match.id)}`;
     const scoreEl = document.getElementById("midnight-bowling-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("midnight-bowling-wager-result");

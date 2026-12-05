@@ -20,6 +20,13 @@ const $ = (id) => document.getElementById(id);
 const hud = $('hud'), loader = $('loader'), menu = $('menu'), result = $('result');
 const clockEl = $('clock'), scoreEl = $('score'), streakEl = $('streak'), rackEl = $('rack-label');
 const pinsEl = $('pins'), strikesEl = $('strikes'), toastEl = $('toast'), hintEl = $('hint');
+const liveBoard = {
+  pins: $('live-pins'),
+  strike: $('live-strike'),
+  pocket: $('live-pocket'),
+  streak: $('live-streak'),
+  speed: $('live-speed'),
+};
 const powerFill = document.querySelector('#power-meter i');
 
 function hashSeed(text) {
@@ -222,6 +229,11 @@ function updateScore() {
   streakEl.textContent = `Streak ×${streak}`;
   strikesEl.textContent = `Strikes ${strikeCount}`;
   pinsEl.textContent = String(pins.filter((pin) => !pin.knocked).length);
+  liveBoard.pins.textContent = String(pinPoints);
+  liveBoard.strike.textContent = String(strikeBonus);
+  liveBoard.pocket.textContent = String(pocketBonus);
+  liveBoard.streak.textContent = String(streakBonus);
+  liveBoard.speed.textContent = String(speedBonus);
   window.parent.postMessage({ type: 'midnight-bowling-progress', score, seed }, '*');
 }
 function showToast(text) {
@@ -356,7 +368,13 @@ function releaseDrag() {
   if (!drag.active) return;
   drag.active = false;
   const releaseMs = performance.now() - drag.startedAt;
-  const power = clamp((drag.startY - drag.y) / (innerHeight * 0.42), 0.16, 1);
+  const upwardDistance = drag.startY - drag.y;
+  if (upwardDistance <= 18) {
+    powerFill.style.height = '0%';
+    resetBall();
+    return;
+  }
+  const power = clamp(upwardDistance / (innerHeight * 0.42), 0.16, 1);
   const aim = clamp((drag.x - drag.startX) / (innerWidth * 0.25), -1.25, 1.25);
   const curve = clamp(drag.releaseVX * 0.58, -1, 1);
   powerFill.style.height = '0%';
