@@ -15,6 +15,8 @@
   const params = new URLSearchParams(location.search);
   const MANUAL = params.get('manual') === '1';
   const ARCADE = params.get('arcade') === '1';
+  const METRO_RUNNER = { id: 'metro-courier', height: 1.0, build: 0.96, skin: 0xcbd5e1, top: 0x0f172a, pants: 0x111827, shoes: 0x22d3ee, hair: 0x0f172a, hat: 'helmet', hatColor: 0x0b1220, extra: 'neon', extraColor: 0x22d3ee };
+  const METRO_BOARD = { id: 'metro-board', base: 0x0f172a, a: 0x22d3ee, b: 0xd946ef, pattern: 'grid', glow: true };
   const hashSeed = (text) => {
     let h = 1779033703 ^ text.length;
     for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
@@ -35,8 +37,8 @@
   let save = ARCADE ? M.defaultSave() : loadSave();
   if (ARCADE) { save.settings.lang = 'en'; save.tutorialDone = true; save.settings.quality = 'auto'; save.settings.showFps = true; save.boards = 0; save.upgrades = {}; save.missions.level = 1; }
   I.lang = ARCADE ? 'en' : (save.settings.lang || I.detect(navigator));
-  const charCfg = (id) => M.CHARS.find((c) => c.id === id) || M.CHARS[0];
-  const boardCfg = (id) => M.BOARDS.find((b) => b.id === id) || M.BOARDS[0];
+  const charCfg = (id) => ARCADE ? METRO_RUNNER : (M.CHARS.find((c) => c.id === id) || M.CHARS[0]);
+  const boardCfg = (id) => ARCADE ? METRO_BOARD : (M.BOARDS.find((b) => b.id === id) || M.BOARDS[0]);
 
   // ---------- graphics quality: a fixed level or "auto" by the frame time ----------
   let autoLevel = 'high';
@@ -47,7 +49,7 @@
   try {
     view = window.RRRender.create(canvas, {
       quality: qualityLevel(), preserve: params.get('preserve') === '1', lang: I.lang,
-      shadows: save.settings.shadows, particles: save.settings.particles, shake: save.settings.shake,
+      shadows: save.settings.shadows, particles: save.settings.particles, shake: save.settings.shake, metro: ARCADE,
     });
     view.setCharacter(charCfg(save.char));
     view.setBoard(boardCfg(save.board));
@@ -1170,6 +1172,7 @@
     };
     continueBtn.addEventListener('pointerup', continueToHub);
     continueBtn.addEventListener('click', continueToHub);
+    document.getElementById('arcade-brand').hidden = false;
     const musicControl = document.getElementById('arcade-music');
     musicControl.hidden = false;
     musicControl.addEventListener('input', () => { save.settings.music = musicControl.value / 100; A.setVolumes(save.settings.music, save.settings.sfx); });

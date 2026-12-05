@@ -50,9 +50,9 @@
       ground: 0x4a4640, wall: 0x6a645a, bed: 0x4d4840, windows: 1, lamps: 1, neon: 1, water: 0x111111, skyline: 0x111111,
     },
     neon: {
-      top: 0x050716, horizon: 0x2c1646, fog: 0x1c1232, fogNear: 30, fogFar: 160, hemiSky: 0x6a5ac8, hemiGround: 0x1b1424, hemi: 0.62,
-      sun: 0x9fb4ff, sunI: 0.42, sunDir: [-0.3, 0.7, 0.6], sunGlow: 0.35, stars: 1, cloud: 0.25,
-      ground: 0x34303c, wall: 0x4a4556, bed: 0x34313a, windows: 1, lamps: 1, neon: 1.3, water: 0x101a30, skyline: 0x241a3a,
+      top: 0x020617, horizon: 0x083344, fog: 0x071827, fogNear: 30, fogFar: 160, hemiSky: 0x164e63, hemiGround: 0x0f172a, hemi: 0.7,
+      sun: 0x67e8f9, sunI: 0.46, sunDir: [-0.3, 0.7, 0.6], sunGlow: 0.5, stars: 1, cloud: 0.18,
+      ground: 0x1e293b, wall: 0x334155, bed: 0x111827, windows: 1, lamps: 1, neon: 1.45, water: 0x0e7490, skyline: 0x0f172a,
     },
   };
   const COLOR_KEYS = ['top', 'horizon', 'fog', 'hemiSky', 'hemiGround', 'sun', 'ground', 'wall', 'bed', 'water', 'skyline'];
@@ -150,7 +150,7 @@
       }
     }, { repeat: [40, 40] });
     // graffiti: bubble letters and shapes, made up here
-    const WORDS = ['РЕЛЬС', 'ХОП', 'RUN', 'ДЕПО', 'GO!', 'ВОЛНА', 'ZIP', 'БЕГИ'];
+    const WORDS = ['METRO', 'RUSH', 'HUB', 'CORE', 'GO!', 'WAVE', '1V1', 'RANK'];
     const PAL = [['#ff3bb4', '#ffe14f'], ['#16f0ff', '#2a2aff'], ['#7dff4f', '#1b6b1b'], ['#ff8c1a', '#7a1fd1'], ['#ffffff', '#ff3b3b'], ['#ffe14f', '#0b6fb8'], ['#c46bff', '#16f0ff'], ['#ff5a5a', '#1d1d22']];
     T.graffiti = G.atlas(4, 2, 256, (g, x, y, w, h, i) => {
       const r = G.prng(100 + i);
@@ -170,8 +170,8 @@
     });
     // billboards: invented goods and slogans
     const ADS = [
-      ['СОК «ЛЕТО»', '#ff8c1a', '#fff1a8'], ['КИНО 3D', '#1d1d40', '#16f0ff'], ['RAIL TV', '#d23a2a', '#ffffff'], ['ЧАЙ ГОРА', '#2f9e6a', '#e8ffe8'],
-      ['БЕГИ!', '#7a1fd1', '#ffe14f'], ['ПИЦЦА 24', '#ffcf2e', '#b5121b'], ['МОРЕ', '#0b6fb8', '#ffffff'], ['GAME ON', '#111111', '#7dff4f'],
+      ['METRO RUSH', '#083344', '#67e8f9'], ['ARCADE HUB', '#1d1d40', '#ffffff'], ['1V1 DUELS', '#7a1fd1', '#ffe14f'], ['CORE CUP', '#0b6fb8', '#e8ffe8'],
+      ['RANKED RUN', '#312e81', '#22d3ee'], ['TOP 5 LIVE', '#111827', '#fbbf24'], ['SKILL PAYS', '#134e4a', '#a7f3d0'], ['FINAL MILE', '#4c1d95', '#f0abfc'],
     ];
     T.ads = G.atlas(4, 2, 256, (g, x, y, w, h, i) => {
       const [txt, bg, fg] = ADS[i];
@@ -187,7 +187,7 @@
       g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(x + 3, y + 3, w - 6, h - 6);
     });
     // neon signs: outlines that glow
-    const NEON = [['КАФЕ', '#ff3bb4'], ['24/7', '#16f0ff'], ['♥', '#ff5a8a'], ['ОТЕЛЬ', '#c46bff'], ['★', '#ffe14f'], ['БАР', '#16f0ff'], ['→', '#7dff4f'], ['НЕОН', '#ff8c1a']];
+    const NEON = [['RUSH', '#22d3ee'], ['1V1', '#d946ef'], ['HUB', '#f59e0b'], ['METRO', '#38bdf8'], ['★', '#fbbf24'], ['CORE', '#a3e635'], ['→', '#f472b6'], ['PAY', '#34d399']];
     T.neon = G.atlas(4, 2, 256, (g, x, y, w, h, i) => {
       const [txt, c] = NEON[i];
       g.fillStyle = '#05050a'; g.fillRect(x, y, w, h);
@@ -204,7 +204,7 @@
   }
   const STATIONS = {
     ru: ['Заречная', 'Депо', 'Северная', 'Парковая', 'Мостовая', 'Сортировочная', 'Огни', 'Тоннельная'],
-    en: ['Riverside', 'Depot', 'North', 'Park', 'Bridge St', 'Freight Yard', 'Lights', 'Tunnel'],
+    en: ['Central', 'Arcade Hub', 'Northline', 'Core Row', 'Skybridge', 'Freight Mile', 'Neon Gate', 'Final Mile'],
   };
   function stationTex(lang) {
     const names = STATIONS[lang] || STATIONS.en;
