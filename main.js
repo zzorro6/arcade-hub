@@ -1044,7 +1044,7 @@ function updateWagerButtons() {
 
   const germsBtn = document.getElementById("germs-wager");
   if (germsBtn) {
-    germsBtn.textContent = "Start Tournament";
+    germsBtn.textContent = "Start Match";
   }
   const germsBetLabel = document.getElementById("germs-bet-label");
   if (germsBetLabel) {
@@ -1611,13 +1611,6 @@ const gameCards = [
     id: "pro-golf",
     title: "Pro Golf",
     description: "One seeded par 3, 4, or 5 hole. Choose your club, aim, and set your spin. Earn distance and finish bonuses on the same course and wind as your opponent.",
-    mode: "1v1 skill",
-    comingSoon: false,
-  },
-  {
-    id: "night-shift",
-    title: "Night Shift",
-    description: "First-person zombie survival. Endless escalating waves — no one finishes, highest wave/kills wins.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -2254,7 +2247,7 @@ function mountAvoidGerms() {
           <button class="btn btn-secondary active" id="germs-mode-cash" style="padding:0.2rem 0.6rem;font-size:0.75rem;">Cash</button>
         </div>
 
-        <button class="btn btn-secondary" id="germs-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="germs-wager">Start Match</button>
 
         <div id="germs-coin-controls" style="display:none;">
           <div class="bet-controls">
@@ -2284,7 +2277,7 @@ function mountAvoidGerms() {
       </div>
 
       <div id="avoid-germs-container" class="avoid-germs-container"></div>
-      <div class="small-text" style="margin-top:0.5rem;">Click Start Tournament to enter a wager, then click inside the game to dodge germs and collect rings.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Click Start Match to enter a wager, then click inside the game to dodge germs and collect rings.</div>
       <div class="small-text" id="germs-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="germs-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>
@@ -2559,7 +2552,7 @@ function mountNightShift() {
         <div class="small-text">Best score this run: wave reached + zombies slain</div>
         <div class="chicken-score" id="night-shift-score">Wave 0 · 0 kills</div>
 
-        <button class="btn btn-secondary" id="night-shift-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="night-shift-wager">Start Match</button>
 
         <div id="night-shift-cash-controls">
           <div class="bet-controls">
@@ -2587,7 +2580,7 @@ function mountNightShift() {
           allow="autoplay"
         ></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Click Start Tournament to enter a cash wager, then click inside the game and press "BEGIN THE SHIFT" to play. Survive as many endless zombie waves as you can — the game never ends until you fall, so your final wave and kill count are submitted as your score.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Click Start Match to enter a cash wager, then click inside the game and press "BEGIN THE SHIFT" to play. Survive as many endless zombie waves as you can — the game never ends until you fall, so your final wave and kill count are submitted as your score.</div>
       <div class="small-text" id="night-shift-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="night-shift-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>
@@ -2811,7 +2804,7 @@ function mountGeometryRush() {
         <div class="small-text">Score this run</div>
         <div class="chicken-score" id="geometry-rush-score">0</div>
 
-        <button class="btn btn-secondary" id="geometry-rush-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="geometry-rush-wager">Start Match</button>
 
         <div id="geometry-rush-cash-controls">
           <div class="bet-controls">
@@ -2838,7 +2831,7 @@ function mountGeometryRush() {
           allow="autoplay"
         ></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Click Start Tournament for a fresh cash run, then click START inside the game and use Space / Arrow Up / click / tap to jump over spikes and blocks. One hit ends the run — your final score is shown and submitted.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Click Start Match for a fresh cash run, then click START inside the game and use Space / Arrow Up / click / tap to jump over spikes and blocks. One hit ends the run — your final score is shown and submitted.</div>
       <div class="small-text" id="geometry-rush-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="geometry-rush-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>
@@ -3058,7 +3051,7 @@ function mountColorRush() {
         <div class="small-text">Score this run</div>
         <div class="chicken-score" id="color-rush-score">0</div>
 
-        <button class="btn btn-secondary" id="color-rush-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="color-rush-wager">Start Match</button>
 
         <div id="color-rush-cash-controls">
           <div class="bet-controls">
@@ -3085,7 +3078,7 @@ function mountColorRush() {
           allow="autoplay"
         ></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Click Start Tournament for a fresh cash run, then click START inside the game and use Space / click / tap to switch your color to match each ring as you pass through it. One mismatch ends the run — your final score is shown and submitted.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Click Start Match for a fresh cash run, then click START inside the game and use Space / click / tap to switch your color to match each ring as you pass through it. One mismatch ends the run — your final score is shown and submitted.</div>
       <div class="small-text" id="color-rush-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="color-rush-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>
@@ -3306,7 +3299,7 @@ function mountSpeedMinesweeper() {
         <div class="small-text">Score this run</div>
         <div class="chicken-score" id="speed-minesweeper-score">0</div>
 
-        <button class="btn btn-secondary" id="speed-minesweeper-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="speed-minesweeper-wager">Start Match</button>
 
         <div id="speed-minesweeper-cash-controls">
           <div class="bet-controls">
@@ -3333,7 +3326,7 @@ function mountSpeedMinesweeper() {
           allow="autoplay"
         ></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Click Start Tournament for a fresh cash run, then click START inside the game. Tap a cell to reveal, hold a cell (or toggle FLAG mode) to flag. Reveal quickly for bigger points — one mine ends the run and your score is submitted.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Click Start Match for a fresh cash run, then click START inside the game. Tap a cell to reveal, hold a cell (or toggle FLAG mode) to flag. Reveal quickly for bigger points — one mine ends the run and your score is submitted.</div>
       <div class="small-text" id="speed-minesweeper-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="speed-minesweeper-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>
@@ -3552,7 +3545,7 @@ function mountProGolf() {
         <div class="small-text">Score this round</div>
         <div class="chicken-score" id="pro-golf-score">0</div>
 
-        <button class="btn btn-secondary" id="pro-golf-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="pro-golf-wager">Start Match</button>
 
         <div id="pro-golf-cash-controls">
           <div class="bet-controls">
@@ -3858,7 +3851,7 @@ function mountPrimeShot() {
       <div class="germs-top">
         <div class="small-text">Score this run</div>
         <div class="chicken-score" id="prime-shot-score">0</div>
-        <button class="btn btn-secondary" id="prime-shot-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="prime-shot-wager">Start Match</button>
         <div id="prime-shot-cash-controls">
           <div class="bet-controls">
             <button class="bet-btn" id="prime-shot-cash-down">-</button>
@@ -4052,7 +4045,7 @@ function mountMidnightBowling() {
       <div class="germs-top">
         <div class="small-text">Score this run</div>
         <div class="chicken-score" id="midnight-bowling-score">0</div>
-        <button class="btn btn-secondary" id="midnight-bowling-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="midnight-bowling-wager">Start Match</button>
         <div id="midnight-bowling-cash-controls">
           <div class="bet-controls">
             <button class="bet-btn" id="midnight-bowling-cash-down">-</button>
@@ -4520,7 +4513,7 @@ function mountRainline() {
         <div class="small-text">Score this run</div>
         <div class="chicken-score" id="rainline-score">0</div>
 
-        <button class="btn btn-secondary" id="rainline-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="rainline-wager">Start Match</button>
 
         <div id="rainline-cash-controls">
           <div class="bet-controls">
@@ -4839,7 +4832,7 @@ function mountFlappyRace() {
         <div class="small-text">Score this run</div>
         <div class="chicken-score" id="flappy-score">0</div>
 
-        <button class="btn btn-secondary" id="flappy-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="flappy-wager">Start Match</button>
 
         <div id="flappy-cash-controls">
           <div class="bet-controls">
@@ -4866,7 +4859,7 @@ function mountFlappyRace() {
           allow="autoplay"
         ></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Click Start Tournament for a fresh cash run, then click START inside the game and use Space / click / tap to flap between the pipes. One hit ends the run — your final score is shown and submitted.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Click Start Match for a fresh cash run, then click START inside the game and use Space / click / tap to flap between the pipes. One hit ends the run — your final score is shown and submitted.</div>
       <div class="small-text" id="flappy-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="flappy-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>

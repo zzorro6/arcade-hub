@@ -194,7 +194,7 @@ test('Rainline uses seed-selected maps, live scores, and the shared timed submis
   assert.match(source, /__rainlineBoot/);
   assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','velocity-run','neon-drone','rainline'/);
   const gameCardsSource = source.match(/const gameCards = \[[\s\S]*?\n\];/)?.[0] || '';
-  for (const removedId of ['flappy-race', 'speed-dash', 'avoid-germs', 'geometry-rush', 'color-rush', 'speed-minesweeper', 'neon-drone']) {
+  for (const removedId of ['flappy-race', 'speed-dash', 'avoid-germs', 'geometry-rush', 'color-rush', 'speed-minesweeper', 'neon-drone', 'night-shift']) {
     assert.equal(gameCardsSource.includes(`id: "${removedId}"`), false);
   }
 });

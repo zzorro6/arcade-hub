@@ -1537,7 +1537,7 @@ img, canvas, iframe, svg {
   margin-bottom: 0.5rem;
 }
 
-#velocity-run-wager {
+[id$="-wager"].btn-secondary {
   border: 1px solid rgba(103, 232, 249, 0.35);
   border-radius: 999px;
   background: linear-gradient(135deg, rgba(14, 116, 144, 0.9), rgba(30, 41, 59, 0.96));
@@ -1546,7 +1546,7 @@ img, canvas, iframe, svg {
   letter-spacing: 0.01em;
 }
 
-#velocity-run-wager:hover {
+[id$="-wager"].btn-secondary:hover {
   border-color: rgba(103, 232, 249, 0.6);
   box-shadow: 0 12px 28px rgba(8, 145, 178, 0.22), inset 0 1px rgba(255, 255, 255, 0.1);
   filter: brightness(1.04);
@@ -1819,7 +1819,7 @@ img, canvas, iframe, svg {
   margin-top: 0.75rem;
 }
 
-/* Covers the game until the player picks Start Tournament or Practice. */
+/* Covers the game until the player picks Start Match or Practice. */
 .game-shell [data-game-host][hidden] {
   display: none !important;
 }
