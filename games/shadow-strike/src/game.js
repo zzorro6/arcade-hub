@@ -27,7 +27,7 @@ const rngFor = (text) => { const next = hashSeed(text); return () => next() / 42
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 let renderer, scene, camera, rain, pulseLight;
-let actors = [], contractIndex = -1, contractAge = 0, contractDuration = 5.8, resolving = false;
+let actors = [], contractIndex = -1, contractAge = 0, contractDuration = 7.2, resolving = false, contractAttempts = 0, shotCooldownUntil = 0;
 let started = false, ended = false, remaining = MATCH_SECONDS, score = 0, streak = 0, perfectCount = 0;
 let hitPoints = 0, perfectBonus = 0, streakBonus = 0, speedBonus = 0;
 let aim = { x: 0, y: 1.7, px: 0, py: 0 }, dragging = false, dragStarted = 0, toastTimer = null, lastTime = performance.now();
@@ -113,7 +113,7 @@ function removeActors() { actors.forEach((actor) => scene.remove(actor.group)); 
 function spawnContract(index) {
   removeActors();
   const spec = contractSpec(index);
-  contractAge = 0; resolving = false;
+  contractAge = 0; resolving = false; contractAttempts = 0; shotCooldownUntil = 0;
   actors = [
     { kind: 'target', spec, group: person(0x7f1d1d, 0xfbbf24), baseX: spec.targetLane, x: spec.targetLane, y: 1.05, z: -11.5, phase: spec.phase, amp: spec.amp, speed: spec.speed },
     { kind: 'guard', spec, group: person(0x1e293b, 0x38bdf8), baseX: spec.targetLane + spec.decoyOffset, x: spec.targetLane + spec.decoyOffset, y: 1.05, z: -10.4, phase: spec.phase + 1.4, amp: spec.amp * 0.75, speed: spec.speed * 0.82 },
@@ -173,8 +173,8 @@ function setAim(point) {
   scope.style.setProperty('--aim-x', `${aim.px}px`); scope.style.setProperty('--aim-y', `${aim.py}px`);
 }
 function fire() {
-  if (!started || ended || resolving || !actors.length) return;
-  resolving = true;
+  if (!started || ended || resolving || !actors.length || performance.now() < shotCooldownUntil) return;
+  resolving = true; shotCooldownUntil = performance.now() + 650; contractAttempts++;
   camera.updateMatrixWorld(true);
   raycaster.setFromCamera(aimNdc, camera);
   let best = null, bestDist = Infinity;
@@ -188,16 +188,18 @@ function fire() {
   const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.9 }));
   scene.add(beam); beams.push({ mesh: beam, life: 0.28 }); pulseLight.position.set(aim.x, aim.y, -10); pulseLight.intensity = 22;
   const releaseMs = performance.now() - dragStarted;
-  if (bestDist > 0.58) { streak = 0; showToast('SHOT MISSED'); updateScore(); return; }
-  if (best.kind !== 'target') { streak = 0; showToast(best.kind === 'civilian' ? 'WRONG TARGET' : 'GUARD ALERT'); updateScore(); return; }
-  if (!targetExposed(best)) { streak = 0; showToast('SHIELDED'); updateScore(); return; }
+  const retry = () => { setTimeout(() => { resolving = false; }, 420); };
+  if (bestDist > 0.58) { streak = 0; showToast(`SHOT MISSED${contractAttempts === 1 ? ' · RELOADING' : ''}`); updateScore(); retry(); return; }
+  if (best.kind !== 'target') { streak = 0; showToast(`${best.kind === 'civilian' ? 'WRONG TARGET' : 'GUARD ALERT'} · RELOADING`); updateScore(); retry(); return; }
+  if (!targetExposed(best)) { streak = 0; showToast('SHIELDED · RELOADING'); updateScore(); retry(); return; }
   const exposure = ((contractAge + best.spec.shieldOffset) % best.spec.shieldCycle) / best.spec.shieldCycle;
   const perfect = exposure > 0.67;
   streak++; if (perfect) perfectCount++;
-  const base = best.spec.value;
-  const perfectGain = perfect ? 90 : 0;
-  const streakGain = Math.min(150, Math.max(0, streak - 1) * 25);
-  const speedGain = clamp(Math.round(55 - releaseMs * 0.035), 0, 55);
+  const attemptMultiplier = contractAttempts === 1 ? 1 : contractAttempts === 2 ? 0.65 : 0.4;
+  const base = Math.round(best.spec.value * attemptMultiplier);
+  const perfectGain = Math.round((perfect ? 90 : 0) * attemptMultiplier);
+  const streakGain = Math.round(Math.min(150, Math.max(0, streak - 1) * 25) * attemptMultiplier);
+  const speedGain = Math.round(clamp(Math.round(55 - releaseMs * 0.035), 0, 55) * attemptMultiplier);
   const total = base + perfectGain + streakGain + speedGain;
   hitPoints += base; perfectBonus += perfectGain; streakBonus += streakGain; speedBonus += speedGain; score += total;
   best.group.visible = false; showToast(`${perfect ? 'PERFECT ' : ''}ELIMINATED +${total}`); updateScore();
