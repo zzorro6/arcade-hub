@@ -373,4 +373,32 @@ h3 { margin: 8px 0 0; font-size: 17px; }
   min-width: min(300px, 78vw);
 }
 .arcade-mode #btn-pause,
-.arcade-mode #btn-board { display: none; }
+.arcade-mode #btn-board,
+.arcade-mode #scr-menu,
+.arcade-mode #scr-shop,
+.arcade-mode #scr-missions,
+.arcade-mode #scr-ach,
+.arcade-mode #scr-records,
+.arcade-mode #scr-pause,
+.arcade-mode #scr-continue,
+.arcade-mode #scr-settings,
+.arcade-mode #scr-howto { display: none !important; }
+.arcade-mode #hud-hint,
+.arcade-mode #hud-tut,
+.arcade-mode #hud-count,
+.arcade-mode #hud-banner { display: none !important; }
+.arcade-mode #scr-over .panel { min-width: 0; }
+.arcade-mode #scr-over h2,
+.arcade-mode #o-record,
+.arcade-mode #o-best,
+.arcade-mode #o-news,
+.arcade-mode #o-missions,
+.arcade-mode #o-again,
+.arcade-mode #o-shop,
+.arcade-mode #o-menu,
+.arcade-mode #scr-over .results div:not(:first-child) { display: none !important; }
+.arcade-mode #scr-over .results { display: block; padding: 0; }
+.arcade-mode #o-score { display: block; font-size: clamp(54px, 18vw, 110px); line-height: 1; }
+.arcade-audio { position: absolute; left: 12px; top: 12px; z-index: 5; display: flex; align-items: center; gap: 7px; color: #fff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; text-shadow: 0 2px 8px #000; }
+.arcade-audio input { width: 92px; accent-color: #ff7a21; }
+.arcade-mode .hud-fps { display: block !important; }

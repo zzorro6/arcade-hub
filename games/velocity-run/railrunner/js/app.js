@@ -33,7 +33,7 @@
     try { localStorage.setItem(STORE, JSON.stringify(save)); } catch (e) { /* private mode: play without saving */ }
   }
   let save = ARCADE ? M.defaultSave() : loadSave();
-  if (ARCADE) { save.settings.lang = 'en'; save.tutorialDone = true; save.settings.quality = 'auto'; }
+  if (ARCADE) { save.settings.lang = 'en'; save.tutorialDone = true; save.settings.quality = 'auto'; save.settings.showFps = true; save.boards = 0; save.upgrades = {}; save.missions.level = 1; }
   I.lang = ARCADE ? 'en' : (save.settings.lang || I.detect(navigator));
   const charCfg = (id) => M.CHARS.find((c) => c.id === id) || M.CHARS[0];
   const boardCfg = (id) => M.BOARDS.find((b) => b.id === id) || M.BOARDS[0];
@@ -166,7 +166,7 @@
     view.setCharacter(charCfg(save.char));
     view.setBoard(boardCfg(save.board));
     setRun(R.newRun(daily ? daily.seed : seedNow(), {
-      upgrades: save.upgrades, mult: save.missions.level, boards: save.boards, tutorial,
+      upgrades: ARCADE ? {} : save.upgrades, mult: ARCADE ? 1 : save.missions.level, boards: ARCADE ? 0 : save.boards, tutorial: ARCADE ? false : tutorial,
       startDistrict: daily ? 'city' : startDistrict(),
     }));
     tut = tutorial ? { step: 0, waiting: false } : null;
@@ -251,10 +251,10 @@
     save.boards = run.boardsLeft;
     if (runInfo.tutorial && run.world.tutorial && run.z > run.world.tutorial.end) save.tutorialDone = true;
     const rec = M.applyResult(save, res);
-    const mis = M.commitMissions(save, res);
+    const mis = ARCADE ? { completed: [], levelUp: false } : M.commitMissions(save, res);
     let daily = null;
-    if (runInfo.daily && M.dailyValue(runInfo.daily.goal, res) >= runInfo.daily.goal.n) daily = M.completeDaily(save, runInfo.daily.date);
-    const ach = M.checkAchievements(save);
+    if (!ARCADE && runInfo.daily && M.dailyValue(runInfo.daily.goal, res) >= runInfo.daily.goal.n) daily = M.completeDaily(save, runInfo.daily.date);
+    const ach = ARCADE ? [] : M.checkAchievements(save);
     persist();
     lastOver = { res, rec, mis, daily, ach };
     $('o-score').textContent = fmt(res.score);
@@ -318,7 +318,7 @@
     if (tut && tut.waiting) scale = 0.2;           // the lesson waits: time almost stops
     acc += dt * scale;
     while (acc >= DT) { acc -= DT; simStep(); if (state !== 'playing' && !demo) { acc = 0; break; } }
-    if (!demo && state === 'playing') { tutorialTick(dt); watchMissions(dt); }
+    if (!demo && state === 'playing' && !ARCADE) { tutorialTick(dt); watchMissions(dt); }
     if (ARCADE && run && state === 'playing') {
       if (run.t >= 300) { state = 'continue'; contT = 0; return; }
       if (performance.now() - arcadeLastProgress > 500) { arcadeLastProgress = performance.now(); window.parent.postMessage({ type: 'velocity-run-progress', score: run.score, seed: params.get('seed') || 'practice' }, '*'); }
@@ -349,6 +349,7 @@
   }
   // an action of the player: the lesson stops waiting when it is the right one
   function playerAction(a) {
+    if (ARCADE && (a === 'board' || a === 'pause')) return;
     if (tut && tut.waiting) {
       const s = run.world.tutorial.steps[tut.step];
       if (s && s.need && s.need.includes(a)) tut.waiting = false;
@@ -386,12 +387,14 @@
       else if (e === 'board-break') { toast(I.t('boardBroke')); flash(); }
       else if (e === 'board-on') toast(I.t('boardOn'));
       else if (e === 'key') {
-        // a found key goes into the stock at once: it can pay for a continue in this very run
-        // (run.keys - found and not yet put away, applyResult adds only those)
-        save.keys = Math.min(99999, save.keys + 1);
+        if (!ARCADE) {
+          // a found key goes into the stock at once: it can pay for a continue in this very run
+          // (run.keys - found and not yet put away, applyResult adds only those)
+          save.keys = Math.min(99999, save.keys + 1);
+          persist();
+          toast(I.t('keyFound'));
+        }
         run.keys--;
-        persist();
-        toast(I.t('keyFound'));
       }
       else if (e === 'crash') { state = 'dying'; deadT = 0; A.music(false); A.jet(false); flash(true); }
       else if (e.startsWith('power:')) { toast(I.t('p_' + e.slice(6))); flash(); if (e === 'power:jetpack') A.jet(true); }
@@ -1075,6 +1078,7 @@
     if (state === 'playing' || state === 'countdown') {
       if (act) e.preventDefault();
       if (e.repeat) return;
+      if (ARCADE && (act === 'pause' || act === 'board')) return;
       if (act === 'pause') pause();
       else if (act === 'board' && state === 'playing' && run.boardsLeft <= 0) toast(I.t('noBoards'));
       else if (act && state === 'playing') playerAction(act);
@@ -1121,8 +1125,8 @@
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- pause when the window is hidden or loses focus ----------
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-  window.addEventListener('blur', () => pause());
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !ARCADE) pause(); });
+  window.addEventListener('blur', () => { if (!ARCADE) pause(); });
 
   // ---------- size ----------
   function resize() {
@@ -1143,6 +1147,9 @@
   if (ARCADE) {
     document.body.classList.add('arcade-mode');
     document.getElementById('arcade-continue').addEventListener('click', () => window.parent.postMessage({ type: 'velocity-run-continue', seed: params.get('seed') || 'practice' }, '*'));
+    const musicControl = document.getElementById('arcade-music');
+    musicControl.hidden = false;
+    musicControl.addEventListener('input', () => { save.settings.music = musicControl.value / 100; A.setVolumes(save.settings.music, save.settings.sfx); });
     window.addEventListener('message', (event) => { if (event.source === window.parent && event.data?.type === 'arcade-score-request') window.parent.postMessage({ type: 'arcade-score-response', requestId: event.data.requestId, score: run ? run.score : 0 }, '*'); });
     setTimeout(() => { if (!arcadeFinished) start(); }, 500);
     window.parent.postMessage({ type: 'velocity-run-ready' }, '*');

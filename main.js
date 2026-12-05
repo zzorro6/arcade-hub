@@ -4238,8 +4238,8 @@ function mountVelocityRun() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
   const gameUrl = velocityRunState?.inWager && velocityRunState.matchId
-    ? `games/velocity-run/railrunner/index.html?arcade=1&v=7&district=neon&seed=${encodeURIComponent(velocityRunState.matchId)}`
-    : `games/velocity-run/railrunner/index.html?arcade=1&v=7&district=neon&seed=${encodeURIComponent(practiceSeed)}`;
+    ? `games/velocity-run/railrunner/index.html?arcade=1&v=8&district=neon&seed=${encodeURIComponent(velocityRunState.matchId)}`
+    : `games/velocity-run/railrunner/index.html?arcade=1&v=8&district=neon&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
@@ -4368,7 +4368,7 @@ async function handleVelocityRunWagerClick() {
     });
     await loadCurrentUser();
     const iframe = document.getElementById("velocity-run-iframe");
-    if (iframe) iframe.src = `games/velocity-run/railrunner/index.html?arcade=1&v=7&district=neon&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) iframe.src = `games/velocity-run/railrunner/index.html?arcade=1&v=8&district=neon&seed=${encodeURIComponent(match.id)}`;
     const scoreEl = document.getElementById("velocity-run-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("velocity-run-wager-result");
