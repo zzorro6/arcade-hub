@@ -1537,6 +1537,22 @@ img, canvas, iframe, svg {
   margin-bottom: 0.5rem;
 }
 
+#velocity-run-wager {
+  border: 1px solid rgba(103, 232, 249, 0.35);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.9), rgba(30, 41, 59, 0.96));
+  box-shadow: 0 10px 24px rgba(8, 145, 178, 0.16), inset 0 1px rgba(255, 255, 255, 0.08);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+#velocity-run-wager:hover {
+  border-color: rgba(103, 232, 249, 0.6);
+  box-shadow: 0 12px 28px rgba(8, 145, 178, 0.22), inset 0 1px rgba(255, 255, 255, 0.1);
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
 .avoid-germs-container {
   display: flex;
   justify-content: center;

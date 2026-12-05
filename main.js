@@ -1602,8 +1602,8 @@ const gameCards = [
   },
   {
     id: "velocity-run",
-    title: "Velocity Run",
-    description: "Endless seeded 3D highway duel. Dodge moving traffic, jump barriers, slide under gates, and survive the exact same obstacle stream as your opponent.",
+    title: "Metro Rush",
+    description: "An endless seeded metro sprint. Weave through rail traffic, clear hazards, collect pickups, and outlast the identical course your opponent runs.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -4239,14 +4239,14 @@ function mountVelocityRun() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
   const gameUrl = velocityRunState?.inWager && velocityRunState.matchId
-    ? `games/velocity-run/railrunner/index.html?arcade=1&v=11&district=neon&seed=${encodeURIComponent(velocityRunState.matchId)}`
-    : `games/velocity-run/railrunner/index.html?arcade=1&v=11&district=neon&seed=${encodeURIComponent(practiceSeed)}`;
+    ? `games/velocity-run/railrunner/index.html?arcade=1&v=12&district=neon&seed=${encodeURIComponent(velocityRunState.matchId)}`
+    : `games/velocity-run/railrunner/index.html?arcade=1&v=12&district=neon&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
-        <div class="small-text">Score this run</div>
+        <div class="small-text">Live score</div>
         <div class="chicken-score" id="velocity-run-score">0</div>
-        <button class="btn btn-secondary" id="velocity-run-wager">Start Tournament</button>
+        <button class="btn btn-secondary" id="velocity-run-wager">Start Match</button>
         <div id="velocity-run-cash-controls">
           <div class="bet-controls">
             <button class="bet-btn" id="velocity-run-cash-down">-</button>
@@ -4258,15 +4258,15 @@ function mountVelocityRun() {
       </div>
       <div class="card" data-leaderboard-card="true" style="margin-top:0.5rem; margin-bottom:0.75rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Velocity Run</h3>
+          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Metro Rush</h3>
           <button id="velocity-run-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
         </div>
         <div id="velocity-run-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
       </div>
       <div class="pro-golf-frame-wrap velocity-run-frame-wrap">
-        <iframe id="velocity-run-iframe" title="Velocity Run" src="${gameUrl}" allow="autoplay"></iframe>
+        <iframe id="velocity-run-iframe" title="Metro Rush" src="${gameUrl}" allow="autoplay"></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Run an endless seeded highway for up to 5 minutes. Dodge moving cars, jump barriers, slide under gates, collect cores, and chain near misses; three crashes end the run.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Both runners get the same seeded course and pickups. Your score saves live; a crash or five scoreless minutes ends the attempt.</div>
       <div class="small-text" id="velocity-run-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="velocity-run-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>`;
@@ -4302,7 +4302,7 @@ function mountVelocityRun() {
       if (scoreEl) scoreEl.textContent = String(score);
       if (velocityRunState) { velocityRunState.latestScore = score; velocityRunState.lastScoreAt = Date.now(); }
       document.getElementById('play-toolbar')?.remove();
-      if (velocityRunState?.inWager) velocityRunFinalSubmit = submitTimedOutMatch('Time expired. Your final Velocity Run score was submitted.', score, false);
+      if (velocityRunState?.inWager) velocityRunFinalSubmit = submitTimedOutMatch('Run complete. Your final Metro Rush score was submitted.', score, false);
     } else if (event.data.type === 'velocity-run-continue') {
       finishVelocityRunAfterContinue();
     }
@@ -4343,7 +4343,7 @@ async function handleVelocityRunWagerClick() {
   const now = Date.now();
   const last = lastWagerAtByGame["velocity-run"] || 0;
   if (now - last < WAGER_COOLDOWN_MS) {
-    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Velocity Run tournament.`);
+    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Metro Rush match.`);
     return;
   }
   if (velocityRunState?.inWager) {
@@ -4370,7 +4370,7 @@ async function handleVelocityRunWagerClick() {
     });
     await loadCurrentUser();
     const iframe = document.getElementById("velocity-run-iframe");
-    if (iframe) iframe.src = `games/velocity-run/railrunner/index.html?arcade=1&v=11&district=neon&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) iframe.src = `games/velocity-run/railrunner/index.html?arcade=1&v=12&district=neon&seed=${encodeURIComponent(match.id)}`;
     const scoreEl = document.getElementById("velocity-run-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("velocity-run-wager-result");

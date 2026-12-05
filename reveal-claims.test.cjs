@@ -271,9 +271,9 @@ test('Midnight Bowling uses a seeded 90-second paid flow and Continue handoff', 
   assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','velocity-run','neon-drone','rainline'/);
 });
 
-test('Velocity Run uses a seeded endless paid flow and Continue handoff', () => {
+test('Metro Rush uses a seeded endless paid flow and Continue handoff', () => {
   assert.match(source, /id: "velocity-run"/);
-  assert.match(source, /title: "Velocity Run"/);
+  assert.match(source, /title: "Metro Rush"/);
   assert.match(source, /mountVelocityRun\(\)/);
   assert.match(source, /games\/velocity-run\/railrunner\/index\.html\?arcade=1/);
   assert.match(source, /seed=\$\{encodeURIComponent\(velocityRunState\.matchId\)\}/);
