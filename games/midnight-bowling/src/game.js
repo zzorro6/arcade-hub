@@ -74,7 +74,8 @@ function getRack(index) {
   return layout;
 }
 
-let renderer, scene, camera, ball, ballHoles, laneGlow;
+let renderer, scene, camera, ball, ballHoles, laneGlow, impactLight;
+const trailMeshes = [];
 let pins = [], rackIndex = 0, rackStartX = 0, phase = 'menu';
 let started = false, ended = false, remaining = MATCH_SECONDS;
 let score = 0, streak = 0, strikeCount = 0, pinPoints = 0, strikeBonus = 0, pocketBonus = 0, streakBonus = 0, speedBonus = 0;
@@ -117,12 +118,15 @@ function mesh(geometry, material, x = 0, y = 0, z = 0, parent = scene) {
 }
 function pinMesh() {
   const group = new THREE.Group();
-  const white = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.26, metalness: 0.05, clearcoat: 0.65 });
-  const red = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 });
-  const body = mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.72, 18), white, 0, 0.36, 0, group);
-  body.scale.x = body.scale.z = 0.82;
-  mesh(new THREE.SphereGeometry(0.13, 18, 12), white, 0, 0.72, 0, group);
-  mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.08, 18), red, 0, 0.56, 0, group);
+  const white = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.2, metalness: 0.03, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.26 });
+  const profile = [
+    new THREE.Vector2(0.105, 0), new THREE.Vector2(0.17, 0.06), new THREE.Vector2(0.18, 0.22),
+    new THREE.Vector2(0.145, 0.42), new THREE.Vector2(0.095, 0.54), new THREE.Vector2(0.105, 0.65),
+    new THREE.Vector2(0.13, 0.72), new THREE.Vector2(0.105, 0.8), new THREE.Vector2(0.025, 0.84),
+  ];
+  mesh(new THREE.LatheGeometry(profile, 20), white, 0, 0, 0, group);
+  mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.07, 18), red, 0, 0.57, 0, group);
   return group;
 }
 function buildRack() {
@@ -155,7 +159,7 @@ function buildScene() {
   camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.08, 80);
   camera.position.set(0, 3.4, 5.2);
 
-  scene.add(new THREE.HemisphereLight(0xcbd5e1, 0x020617, 1.2));
+  scene.add(new THREE.HemisphereLight(0xcbd5e1, 0x020617, 1.35));
   const key = new THREE.DirectionalLight(0xfef3c7, 2.3);
   key.position.set(-3, 7, 4);
   key.castShadow = true;
@@ -178,13 +182,23 @@ function buildScene() {
   const gutterMat = new THREE.MeshPhysicalMaterial({ color: 0x111827, roughness: 0.32, metalness: 0.4, clearcoat: 0.45 });
   mesh(new THREE.BoxGeometry(0.34, 0.13, 24), gutterMat, -1.25, -0.01, -10.5);
   mesh(new THREE.BoxGeometry(0.34, 0.13, 24), gutterMat, 1.25, -0.01, -10.5);
-  mesh(new THREE.BoxGeometry(8, 0.12, 24), new THREE.MeshStandardMaterial({ color: 0x080d18, roughness: 0.76 }), 0, -0.14, -10.5);
+  mesh(new THREE.BoxGeometry(8, 0.12, 24), new THREE.MeshPhysicalMaterial({ color: 0x080d18, roughness: 0.4, metalness: 0.18, clearcoat: 0.55 }), 0, -0.14, -10.5);
+  mesh(new THREE.BoxGeometry(1.55, 0.08, 24), new THREE.MeshPhysicalMaterial({ color: 0x0f172a, roughness: 0.28, metalness: 0.35, clearcoat: 0.7 }), -2.65, -0.04, -10.5);
+  mesh(new THREE.BoxGeometry(1.55, 0.08, 24), new THREE.MeshPhysicalMaterial({ color: 0x0f172a, roughness: 0.28, metalness: 0.35, clearcoat: 0.7 }), 2.65, -0.04, -10.5);
+  mesh(new THREE.CylinderGeometry(0.09, 0.09, 24, 18), new THREE.MeshPhysicalMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.22, clearcoat: 0.5 }), -1.58, 0.05, -10.5).rotation.x = Math.PI / 2;
+  mesh(new THREE.CylinderGeometry(0.09, 0.09, 24, 18), new THREE.MeshPhysicalMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.22, clearcoat: 0.5 }), 1.58, 0.05, -10.5).rotation.x = Math.PI / 2;
 
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.62, metalness: 0.12 });
   mesh(new THREE.BoxGeometry(0.3, 6.2, 28), wallMat, -3.9, 3, -10.5);
   mesh(new THREE.BoxGeometry(0.3, 6.2, 28), wallMat, 3.9, 3, -10.5);
   mesh(new THREE.BoxGeometry(8.2, 6.2, 0.32), wallMat, 0, 3, -22.7);
+  mesh(new THREE.BoxGeometry(3.6, 0.1, 0.18), new THREE.MeshBasicMaterial({ color: 0xf59e0b }), 0, 4.75, -22.48);
+  mesh(new THREE.BoxGeometry(2.4, 0.06, 0.18), new THREE.MeshBasicMaterial({ color: 0x22d3ee }), 0, 4.42, -22.46);
+  mesh(new THREE.BoxGeometry(3.2, 0.08, 1.1), new THREE.MeshPhysicalMaterial({ color: 0x111827, roughness: 0.2, metalness: 0.45, clearcoat: 0.8 }), 0, 0.02, -19.15);
   mesh(new THREE.BoxGeometry(8.2, 0.22, 28), new THREE.MeshStandardMaterial({ color: 0x070b14, roughness: 0.7 }), 0, 6.1, -10.5);
+  for (let i = 0; i < 6; i++) {
+    mesh(new THREE.BoxGeometry(8.2, 0.08, 0.12), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.32 }), 0, 5.65, -i * 4.4);
+  }
   for (let i = 0; i < 9; i++) {
     const z = -i * 2.8 + 1.2;
     mesh(new THREE.BoxGeometry(0.08, 0.08, 1.35), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x22d3ee : 0xf59e0b }), -3.72, 4.6, z);
@@ -202,7 +216,7 @@ function buildScene() {
   ball = new THREE.Group();
   const ballCore = mesh(
     new THREE.SphereGeometry(BALL_RADIUS, 30, 20),
-    new THREE.MeshPhysicalMaterial({ color: 0x312e81, roughness: 0.16, metalness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 }),
+    new THREE.MeshPhysicalMaterial({ color: 0x4c1d95, roughness: 0.11, metalness: 0.34, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x170b35, emissiveIntensity: 0.3 }),
     0, 0, 0,
     ball
   );
@@ -215,6 +229,15 @@ function buildScene() {
   ball.add(ballHoles);
   ball.position.set(0, BALL_RADIUS, -0.55);
   scene.add(ball);
+  const trailMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.42 });
+  for (let i = 0; i < 12; i++) {
+    const ghost = mesh(new THREE.SphereGeometry(BALL_RADIUS * (1 - i * 0.035), 18, 12), trailMat.clone(), 0, -10, 0);
+    ghost.material.opacity = 0.3 * (1 - i / 12);
+    trailMeshes.push(ghost);
+  }
+  impactLight = new THREE.PointLight(0xfbbf24, 0, 8);
+  impactLight.position.set(0, 1.2, PIN_Z);
+  scene.add(impactLight);
 
   buildRack();
   setBoot('scene');
@@ -310,6 +333,11 @@ function resolveThrow() {
       knocked++;
       pin.fall = 0.001;
       pin.dir = Math.sign(pin.x - deckX) || (pin.index % 2 ? -1 : 1);
+      pin.vx = pin.dir * (0.75 + pin.chain * 0.85 + Math.abs(pin.x - deckX) * 0.35);
+      pin.vz = -0.55 - pin.chain * 0.8;
+      pin.vy = 0.55 + pin.chain * 0.7;
+      pin.spinX = -1.2 - pin.chain * 2.4;
+      pin.spinZ = pin.dir * (1.6 + pin.chain * 2.1);
     }
   }
   const pocket = centerQuality > 0.82 && !gutter;
@@ -329,6 +357,8 @@ function resolveThrow() {
   streakBonus += streakGain;
   speedBonus += quickGain;
   score += total;
+  impactLight.intensity = knocked === 10 ? 28 : knocked >= 6 ? 16 : 7;
+  impactLight.position.set(deckX, 1.15, PIN_Z - 0.4);
   showToast(gutter ? 'GUTTER BALL' : knocked === 10 ? `STRIKE +${total}` : `${knocked} PINS +${total}`);
   updateScore();
   settleTimer = 1.35;
@@ -436,12 +466,16 @@ function animatePins(dt) {
   for (const pin of pins) {
     if (!pin.knocked || !pin.mesh || pin.fall <= 0) continue;
     pin.fall += dt;
-    const t = Math.min(1, pin.fall / 0.72);
-    pin.mesh.rotation.z = pin.dir * t * 1.65;
-    pin.mesh.rotation.x = pin.spin * t * 0.42;
-    pin.mesh.position.x += pin.dir * dt * (1.1 - t * 0.45);
-    pin.mesh.position.z -= dt * 0.5;
-    pin.mesh.position.y = Math.max(0, Math.sin(t * Math.PI) * 0.08);
+    const t = Math.min(1, pin.fall / 0.9);
+    pin.vx *= Math.exp(-dt * 2.3);
+    pin.vz *= Math.exp(-dt * 2.1);
+    pin.vy -= 6.8 * dt;
+    pin.mesh.position.x += pin.vx * dt;
+    pin.mesh.position.z += pin.vz * dt;
+    pin.mesh.position.y = Math.max(0, pin.mesh.position.y + pin.vy * dt);
+    if (pin.mesh.position.y === 0) pin.vy = 0;
+    pin.mesh.rotation.x += pin.spinX * dt * (1 - t * 0.55);
+    pin.mesh.rotation.z += pin.spinZ * dt * (1 - t * 0.55);
   }
 }
 function tick(now) {
@@ -475,6 +509,12 @@ function tick(now) {
     }
   }
   animatePins(dt);
+  for (let i = trailMeshes.length - 1; i > 0; i--) trailMeshes[i].position.copy(trailMeshes[i - 1].position);
+  if (trailMeshes[0]) {
+    trailMeshes[0].position.copy(ball.position);
+    trailMeshes.forEach((ghost) => { ghost.visible = phase === 'rolling'; });
+  }
+  impactLight.intensity *= Math.exp(-dt * 5.4);
   const focusZ = phase === 'rolling' || phase === 'settle' ? ball.position.z : -0.55;
   camera.position.x += ((ball.position.x * 0.28) - camera.position.x) * dt * 2.2;
   camera.position.y += ((phase === 'aim' ? 3.4 : 2.7) - camera.position.y) * dt * 1.8;
