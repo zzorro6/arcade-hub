@@ -4238,8 +4238,8 @@ function mountVelocityRun() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
   const gameUrl = velocityRunState?.inWager && velocityRunState.matchId
-    ? `games/velocity-run/index.html?arcade=1&v=6&seed=${encodeURIComponent(velocityRunState.matchId)}`
-    : `games/velocity-run/index.html?arcade=1&v=6&seed=${encodeURIComponent(practiceSeed)}`;
+    ? `games/velocity-run/railrunner/index.html?arcade=1&v=7&district=neon&seed=${encodeURIComponent(velocityRunState.matchId)}`
+    : `games/velocity-run/railrunner/index.html?arcade=1&v=7&district=neon&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
@@ -4288,14 +4288,14 @@ function mountVelocityRun() {
       if (velocityRunState?.inWager) velocityRunState.matchStartedAt = new Date().toISOString();
     } else if (event.data.type === 'velocity-run-progress') {
       const score = Number(event.data.score);
-      if (Number.isSafeInteger(score) && score >= 0 && score <= 50000) {
+      if (Number.isSafeInteger(score) && score >= 0 && score <= 5000000) {
         const scoreEl = document.getElementById("velocity-run-score");
         if (scoreEl) scoreEl.textContent = String(score);
         void handleVelocityRunProgress(score);
       }
     } else if (event.data.type === 'velocity-run-gameover') {
       const score = Number(event.data.score);
-      if (!Number.isSafeInteger(score) || score < 0 || score > 50000) return;
+      if (!Number.isSafeInteger(score) || score < 0 || score > 5000000) return;
       const scoreEl = document.getElementById("velocity-run-score");
       if (scoreEl) scoreEl.textContent = String(score);
       if (velocityRunState) velocityRunState.latestScore = score;
@@ -4368,7 +4368,7 @@ async function handleVelocityRunWagerClick() {
     });
     await loadCurrentUser();
     const iframe = document.getElementById("velocity-run-iframe");
-    if (iframe) iframe.src = `games/velocity-run/index.html?arcade=1&v=6&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) iframe.src = `games/velocity-run/railrunner/index.html?arcade=1&v=7&district=neon&seed=${encodeURIComponent(match.id)}`;
     const scoreEl = document.getElementById("velocity-run-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("velocity-run-wager-result");
@@ -4595,7 +4595,7 @@ function mountRainline() {
       return;
     }
     const score = event.data.score;
-    if (!Number.isSafeInteger(score) || score < 0 || score > 5000000) return;
+    if (!Number.isSafeInteger(score) || score < 0 || score > 50000) return;
     const scoreEl = document.getElementById("rainline-score");
     if (scoreEl) scoreEl.textContent = String(score);
     handleRainlineProgress(score);
