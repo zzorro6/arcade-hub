@@ -11,6 +11,7 @@ const sql = fs.readFileSync(path.join(__dirname, 'reveal-claims.sql'), 'utf8');
 const moneySql = fs.readFileSync(path.join(__dirname, 'money-hardening.sql'), 'utf8');
 const primeShotSource = fs.readFileSync(path.join(__dirname, 'games', 'prime-shot', 'src', 'game.js'), 'utf8');
 const midnightBowlingSource = fs.readFileSync(path.join(__dirname, 'games', 'midnight-bowling', 'src', 'game.js'), 'utf8');
+const shadowStrikeSource = fs.readFileSync(path.join(__dirname, 'games', 'shadow-strike', 'src', 'game.js'), 'utf8');
 const helper = source.slice(source.indexOf('async function requestMatchReveal('), source.indexOf('async function loadLeaderboardForGame('));
 const matchId = '10000000-0000-4000-8000-000000000001';
 const userId = '20000000-0000-4000-8000-000000000002';
@@ -190,7 +191,7 @@ test('Rainline uses seed-selected maps, live scores, and the shared timed submis
   assert.match(source, /rainline-ready/);
   assert.match(source, /rainline-boot/);
   assert.match(source, /__rainlineBoot/);
-  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','neon-drone','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','shadow-strike','neon-drone','rainline'/);
   const gameCardsSource = source.match(/const gameCards = \[[\s\S]*?\n\];/)?.[0] || '';
   for (const removedId of ['flappy-race', 'speed-dash', 'avoid-germs', 'geometry-rush', 'color-rush', 'speed-minesweeper', 'neon-drone']) {
     assert.equal(gameCardsSource.includes(`id: "${removedId}"`), false);
@@ -233,7 +234,7 @@ test('Prime Shot uses a seeded 90-second paid flow and Continue handoff', () => 
   assert.match(source, /'prime-shot': primeShotState/);
   assert.match(source, /currentGameId === 'prime-shot'/);
   assert.match(source, /timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS/);
-  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','neon-drone','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','shadow-strike','neon-drone','rainline'/);
 });
 
 test('Midnight Bowling uses a seeded 90-second paid flow and Continue handoff', () => {
@@ -266,7 +267,39 @@ test('Midnight Bowling uses a seeded 90-second paid flow and Continue handoff', 
   assert.match(source, /'midnight-bowling': midnightBowlingState/);
   assert.match(source, /currentGameId === 'midnight-bowling'/);
   assert.match(source, /timeoutMs: MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS/);
-  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','neon-drone','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','shadow-strike','neon-drone','rainline'/);
+});
+
+test('Shadow Strike uses a seeded 90-second paid flow and Continue handoff', () => {
+  assert.match(source, /id: "shadow-strike"/);
+  assert.match(source, /title: "Shadow Strike"/);
+  assert.match(source, /mountShadowStrike\(\)/);
+  assert.match(source, /games\/shadow-strike\/index\.html\?arcade=1/);
+  assert.match(source, /seed=\$\{encodeURIComponent\(shadowStrikeState\.matchId\)\}/);
+  assert.match(source, /latestScore: 0/);
+  assert.match(source, /shadowStrikeState\.latestScore = score/);
+  assert.match(source, /submitMatchScore\(shadowStrikeState\.matchId, shadowStrikeState\.playerSlot, score, false\)/);
+  assert.match(shadowStrikeSource, /rngFor\(`\$\{seed\}:contract:\$\{index\}`\)/);
+  assert.match(shadowStrikeSource, /contractSpec/);
+  assert.match(shadowStrikeSource, /shieldCycle/);
+  assert.match(source, /shadow-strike-started/);
+  assert.match(source, /shadow-strike-progress/);
+  assert.match(source, /shadow-strike-gameover/);
+  assert.match(source, /shadow-strike-continue/);
+  assert.match(shadowStrikeSource, /shadow-strike-ready/);
+  assert.match(shadowStrikeSource, /__shadowStrikeBoot/);
+  assert.match(shadowStrikeSource, /shadow-strike-boot/);
+  assert.match(shadowStrikeSource, /MATCH_SECONDS = 90/);
+  assert.match(shadowStrikeSource, /touchstart/);
+  assert.match(shadowStrikeSource, /arcade-score-request/);
+  assert.match(source, /finishShadowStrikeAfterContinue/);
+  assert.match(source, /Promise\.resolve\(shadowStrikeFinalSubmit\)/);
+  assert.match(source, /createCashMatchForGame\("shadow-strike", cashEntry\)/);
+  assert.match(source, /updateShadowStrikeCashUI\(\)/);
+  assert.match(source, /'shadow-strike': shadowStrikeState/);
+  assert.match(source, /currentGameId === 'shadow-strike'/);
+  assert.match(source, /timeoutMs: SHADOW_STRIKE_MATCH_TIMEOUT_MS/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','shadow-strike','neon-drone','rainline'/);
 });
 
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {
