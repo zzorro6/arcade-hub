@@ -1023,7 +1023,7 @@ function setCashEntryIndex(nextIndex) {
   if (typeof updateProGolfCashUI === "function") updateProGolfCashUI();
   if (typeof updatePrimeShotCashUI === "function") updatePrimeShotCashUI();
   if (typeof updateMidnightBowlingCashUI === "function") updateMidnightBowlingCashUI();
-  if (typeof updateShadowStrikeCashUI === "function") updateShadowStrikeCashUI();
+  if (typeof updateVelocityRunCashUI === "function") updateVelocityRunCashUI();
   if (typeof updateRainlineCashUI === "function") updateRainlineCashUI();
 }
 
@@ -1601,9 +1601,9 @@ const gameCards = [
     comingSoon: false,
   },
   {
-    id: "shadow-strike",
-    title: "Shadow Strike",
-    description: "90-second seeded stealth duel. Track patrols, wait for shield openings, and eliminate contracts with perfect timing on the exact same rooftop as your opponent.",
+    id: "velocity-run",
+    title: "Velocity Run",
+    description: "Endless seeded 3D tunnel duel. Swipe lanes, jump barriers, slide under lasers, and survive the exact same obstacle stream as your opponent.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -1891,10 +1891,10 @@ let midnightBowlingState = null;
 let midnightBowlingMessageHandler = null;
 let midnightBowlingFinalSubmit = null;
 let midnightBowlingContinuePending = false;
-let shadowStrikeState = null;
-let shadowStrikeMessageHandler = null;
-let shadowStrikeFinalSubmit = null;
-let shadowStrikeContinuePending = false;
+let velocityRunState = null;
+let velocityRunMessageHandler = null;
+let velocityRunFinalSubmit = null;
+let velocityRunContinuePending = false;
 let rainlineState = null;
 let rainlineMessageHandler = null;
 let rainlineBootTimer = null;
@@ -1910,7 +1910,7 @@ let germsWagerMode = "cash"; // "coin" or "cash" (coin wagers hidden for now)
 const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "terminal", "ridgeline", "dockside", "crescent"];
 const PRIME_SHOT_MATCH_TIMEOUT_MS = 180000;
 const MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS = 180000;
-const SHADOW_STRIKE_MATCH_TIMEOUT_MS = 180000;
+const VELOCITY_RUN_MATCH_TIMEOUT_MS = 300000;
 
 function lockGameArea() {
   const root = document.getElementById("game-root");
@@ -1962,7 +1962,7 @@ function activeTimedMatch() {
   if (currentGameId === 'pro-golf') return { state: proGolfState, scoreId: 'pro-golf-score', resultId: 'pro-golf-wager-result', timeoutMs: MATCH_TIMEOUT_MS };
   if (currentGameId === 'prime-shot') return { state: primeShotState, scoreId: 'prime-shot-score', resultId: 'prime-shot-wager-result', timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS };
   if (currentGameId === 'midnight-bowling') return { state: midnightBowlingState, scoreId: 'midnight-bowling-score', resultId: 'midnight-bowling-wager-result', timeoutMs: MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS };
-  if (currentGameId === 'shadow-strike') return { state: shadowStrikeState, scoreId: 'shadow-strike-score', resultId: 'shadow-strike-wager-result', timeoutMs: SHADOW_STRIKE_MATCH_TIMEOUT_MS };
+  if (currentGameId === 'velocity-run') return { state: velocityRunState, scoreId: 'velocity-run-score', resultId: 'velocity-run-wager-result', timeoutMs: VELOCITY_RUN_MATCH_TIMEOUT_MS };
   if (currentGameId === 'rainline') return { state: rainlineState, scoreId: 'rainline-score', resultId: 'rainline-wager-result', timeoutMs: RAINLINE_MATCH_TIMEOUT_MS };
   return null;
 }
@@ -2098,7 +2098,7 @@ function unlockGameArea() {
     exit.className = 'btn btn-secondary';
     exit.textContent = 'Forfeit / Exit';
     exit.onclick = async () => {
-      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'midnight-bowling': midnightBowlingState, 'rainline': rainlineState, 'shadow-strike': shadowStrikeState, 'night-shift': nightShiftState };
+      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'midnight-bowling': midnightBowlingState, 'rainline': rainlineState, 'velocity-run': velocityRunState, 'night-shift': nightShiftState };
       const state = states[currentGameId];
       const confirmed = await showPlayConfirmation(state?.inWager
         ? {
@@ -2133,7 +2133,7 @@ function unlockGameArea() {
     shell?.append(toolbar);
     const warning = document.createElement('div');
     warning.id = 'play-warning';
-    warning.className = [proGolfState, primeShotState, midnightBowlingState, shadowStrikeState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
+    warning.className = [proGolfState, primeShotState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
     warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
     shell?.append(warning);
   }
@@ -2214,8 +2214,8 @@ function renderGameScreen() {
     mountPrimeShot();
   } else if (currentGameId === "midnight-bowling") {
     mountMidnightBowling();
-  } else if (currentGameId === "shadow-strike") {
-    mountShadowStrike();
+  } else if (currentGameId === "velocity-run") {
+    mountVelocityRun();
   } else if (currentGameId === "rainline") {
     mountRainline();
   } else {
@@ -2225,7 +2225,7 @@ function renderGameScreen() {
 
   // The game stays locked behind an overlay until the player picks Start
   // Tournament (any *-wager button) or Practice — no free preview play.
-  const inWager = [proGolfState, primeShotState, midnightBowlingState, shadowStrikeState, rainlineState, nightShiftState].some((s) => s?.inWager);
+  const inWager = [proGolfState, primeShotState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((s) => s?.inWager);
   if (!inWager) lockGameArea();
   else unlockGameArea();
   shell.addEventListener("click", async (e) => {
@@ -2233,7 +2233,7 @@ function renderGameScreen() {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const check = setInterval(() => {
       if (!document.body.contains(shell)) { clearInterval(check); return; }
-      const active = [proGolfState, primeShotState, midnightBowlingState, shadowStrikeState, rainlineState, nightShiftState].some((state) => state?.inWager);
+      const active = [proGolfState, primeShotState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager);
       if (active) { clearInterval(check); unlockGameArea(); }
     }, 100);
     setTimeout(() => clearInterval(check), 30000);
@@ -4218,133 +4218,133 @@ async function handleMidnightBowlingProgress(score) {
   }
 }
 
-function finishShadowStrikeAfterContinue() {
-  if (shadowStrikeContinuePending) return;
-  shadowStrikeContinuePending = true;
-  const wasPaid = Boolean(shadowStrikeState?.matchId);
-  void Promise.resolve(shadowStrikeFinalSubmit).finally(() => {
+function finishVelocityRunAfterContinue() {
+  if (velocityRunContinuePending) return;
+  velocityRunContinuePending = true;
+  const wasPaid = Boolean(velocityRunState?.matchId);
+  void Promise.resolve(velocityRunFinalSubmit).finally(() => {
     exitGameFullscreen();
     stopAllGames();
     currentView = 'hub';
     currentGameId = null;
     if (wasPaid) hubPanel = 'results';
     render();
-    shadowStrikeFinalSubmit = null;
-    shadowStrikeContinuePending = false;
+    velocityRunFinalSubmit = null;
+    velocityRunContinuePending = false;
   });
 }
 
-function mountShadowStrike() {
+function mountVelocityRun() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
-  const gameUrl = shadowStrikeState?.inWager && shadowStrikeState.matchId
-    ? `games/shadow-strike/index.html?arcade=1&v=5&seed=${encodeURIComponent(shadowStrikeState.matchId)}`
-    : `games/shadow-strike/index.html?arcade=1&v=5&seed=${encodeURIComponent(practiceSeed)}`;
+  const gameUrl = velocityRunState?.inWager && velocityRunState.matchId
+    ? `games/velocity-run/index.html?arcade=1&v=5&seed=${encodeURIComponent(velocityRunState.matchId)}`
+    : `games/velocity-run/index.html?arcade=1&v=5&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
         <div class="small-text">Score this run</div>
-        <div class="chicken-score" id="shadow-strike-score">0</div>
-        <button class="btn btn-secondary" id="shadow-strike-wager">Start Tournament</button>
-        <div id="shadow-strike-cash-controls">
+        <div class="chicken-score" id="velocity-run-score">0</div>
+        <button class="btn btn-secondary" id="velocity-run-wager">Start Tournament</button>
+        <div id="velocity-run-cash-controls">
           <div class="bet-controls">
-            <button class="bet-btn" id="shadow-strike-cash-down">-</button>
-            <span class="bet-label" id="shadow-strike-cash-label">Entry: $1.00</span>
-            <button class="bet-btn" id="shadow-strike-cash-up">+</button>
+            <button class="bet-btn" id="velocity-run-cash-down">-</button>
+            <span class="bet-label" id="velocity-run-cash-label">Entry: $1.00</span>
+            <button class="bet-btn" id="velocity-run-cash-up">+</button>
           </div>
-          <div class="small-text" id="shadow-strike-cash-payout" style="margin-top:0.15rem; min-height:1em;">Win: $1.70</div>
+          <div class="small-text" id="velocity-run-cash-payout" style="margin-top:0.15rem; min-height:1em;">Win: $1.70</div>
         </div>
       </div>
       <div class="card" data-leaderboard-card="true" style="margin-top:0.5rem; margin-bottom:0.75rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Shadow Strike</h3>
-          <button id="shadow-strike-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
+          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Velocity Run</h3>
+          <button id="velocity-run-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
         </div>
-        <div id="shadow-strike-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
+        <div id="velocity-run-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
       </div>
-      <div class="pro-golf-frame-wrap shadow-strike-frame-wrap">
-        <iframe id="shadow-strike-iframe" title="Shadow Strike" src="${gameUrl}" allow="autoplay"></iframe>
+      <div class="pro-golf-frame-wrap velocity-run-frame-wrap">
+        <iframe id="velocity-run-iframe" title="Velocity Run" src="${gameUrl}" allow="autoplay"></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Track seeded patrols for 90 seconds. Aim and release to fire; exposed targets, perfect timing, streaks, and speed earn more points.</div>
-      <div class="small-text" id="shadow-strike-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
-      <div id="shadow-strike-provably-fair" style="margin-top:0.5rem;display:none;"></div>
+      <div class="small-text" style="margin-top:0.5rem;">Run an endless seeded tunnel for up to 5 minutes. Swipe lanes, jump, slide, collect cores, and chain near misses; three crashes end the run.</div>
+      <div class="small-text" id="velocity-run-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
+      <div id="velocity-run-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>`;
 
-  document.getElementById("shadow-strike-wager")?.addEventListener("click", handleShadowStrikeWagerClick);
-  document.getElementById("shadow-strike-cash-down")?.addEventListener("click", () => decreaseCashEntry());
-  document.getElementById("shadow-strike-cash-up")?.addEventListener("click", () => increaseCashEntry());
-  updateShadowStrikeCashUI();
-  loadLeaderboardForGame("shadow-strike", "shadow-strike-leaderboard");
-  document.getElementById("shadow-strike-leaderboard-refresh")?.addEventListener("click", () => {
-    loadLeaderboardForGame("shadow-strike", "shadow-strike-leaderboard");
+  document.getElementById("velocity-run-wager")?.addEventListener("click", handleVelocityRunWagerClick);
+  document.getElementById("velocity-run-cash-down")?.addEventListener("click", () => decreaseCashEntry());
+  document.getElementById("velocity-run-cash-up")?.addEventListener("click", () => increaseCashEntry());
+  updateVelocityRunCashUI();
+  loadLeaderboardForGame("velocity-run", "velocity-run-leaderboard");
+  document.getElementById("velocity-run-leaderboard-refresh")?.addEventListener("click", () => {
+    loadLeaderboardForGame("velocity-run", "velocity-run-leaderboard");
   });
 
-  if (shadowStrikeMessageHandler) window.removeEventListener("message", shadowStrikeMessageHandler);
-  shadowStrikeMessageHandler = async (event) => {
-    const iframe = document.getElementById("shadow-strike-iframe");
+  if (velocityRunMessageHandler) window.removeEventListener("message", velocityRunMessageHandler);
+  velocityRunMessageHandler = async (event) => {
+    const iframe = document.getElementById("velocity-run-iframe");
     if (!iframe || event.source !== iframe.contentWindow || !event.data) return;
-    if (shadowStrikeState?.inWager && event.data.seed && event.data.seed !== String(shadowStrikeState.matchId)) return;
-    if (event.data.type === 'shadow-strike-started') {
-      if (shadowStrikeState?.inWager) shadowStrikeState.matchStartedAt = new Date().toISOString();
-    } else if (event.data.type === 'shadow-strike-progress') {
+    if (velocityRunState?.inWager && event.data.seed && event.data.seed !== String(velocityRunState.matchId)) return;
+    if (event.data.type === 'velocity-run-started') {
+      if (velocityRunState?.inWager) velocityRunState.matchStartedAt = new Date().toISOString();
+    } else if (event.data.type === 'velocity-run-progress') {
       const score = Number(event.data.score);
       if (Number.isSafeInteger(score) && score >= 0 && score <= 50000) {
-        const scoreEl = document.getElementById("shadow-strike-score");
+        const scoreEl = document.getElementById("velocity-run-score");
         if (scoreEl) scoreEl.textContent = String(score);
-        void handleShadowStrikeProgress(score);
+        void handleVelocityRunProgress(score);
       }
-    } else if (event.data.type === 'shadow-strike-gameover') {
+    } else if (event.data.type === 'velocity-run-gameover') {
       const score = Number(event.data.score);
       if (!Number.isSafeInteger(score) || score < 0 || score > 50000) return;
-      const scoreEl = document.getElementById("shadow-strike-score");
+      const scoreEl = document.getElementById("velocity-run-score");
       if (scoreEl) scoreEl.textContent = String(score);
-      if (shadowStrikeState) shadowStrikeState.latestScore = score;
+      if (velocityRunState) velocityRunState.latestScore = score;
       document.getElementById('play-toolbar')?.remove();
-      if (shadowStrikeState?.inWager) shadowStrikeFinalSubmit = submitTimedOutMatch('Time expired. Your final Shadow Strike score was submitted.', score, false);
-    } else if (event.data.type === 'shadow-strike-continue') {
-      finishShadowStrikeAfterContinue();
+      if (velocityRunState?.inWager) velocityRunFinalSubmit = submitTimedOutMatch('Time expired. Your final Velocity Run score was submitted.', score, false);
+    } else if (event.data.type === 'velocity-run-continue') {
+      finishVelocityRunAfterContinue();
     }
   };
-  window.addEventListener("message", shadowStrikeMessageHandler);
+  window.addEventListener("message", velocityRunMessageHandler);
 
-  if (shadowStrikeState?.inWager) {
-    document.getElementById("shadow-strike-wager")?.style.setProperty('display', 'none');
-    document.getElementById("shadow-strike-cash-controls")?.style.setProperty('display', 'none');
-    const pfEl = document.getElementById("shadow-strike-provably-fair");
-    if (pfEl && shadowStrikeState.serverSeedHash) {
+  if (velocityRunState?.inWager) {
+    document.getElementById("velocity-run-wager")?.style.setProperty('display', 'none');
+    document.getElementById("velocity-run-cash-controls")?.style.setProperty('display', 'none');
+    const pfEl = document.getElementById("velocity-run-provably-fair");
+    if (pfEl && velocityRunState.serverSeedHash) {
       pfEl.style.display = "block";
-      pfEl.innerHTML = renderProvablyFairBadge(shadowStrikeState.serverSeedHash, true);
-      pfEl.onclick = () => window.showProvablyFairInfo(shadowStrikeState.serverSeedHash, shadowStrikeState.serverSeed, shadowStrikeState.matchId);
+      pfEl.innerHTML = renderProvablyFairBadge(velocityRunState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(velocityRunState.serverSeedHash, velocityRunState.serverSeed, velocityRunState.matchId);
     }
   }
 }
 
-function updateShadowStrikeCashUI() {
+function updateVelocityRunCashUI() {
   const entry = getCurrentCashEntry();
   const payout = entry * 2 * 0.85;
-  const cashLabel = document.getElementById("shadow-strike-cash-label");
-  const cashPayout = document.getElementById("shadow-strike-cash-payout");
+  const cashLabel = document.getElementById("velocity-run-cash-label");
+  const cashPayout = document.getElementById("velocity-run-cash-payout");
   if (cashLabel) cashLabel.textContent = `Entry: $${entry.toFixed(2)}`;
   if (cashPayout) cashPayout.textContent = `Win: $${payout.toFixed(2)}`;
-  const cashUp = document.getElementById("shadow-strike-cash-up");
-  const cashDown = document.getElementById("shadow-strike-cash-down");
+  const cashUp = document.getElementById("velocity-run-cash-up");
+  const cashDown = document.getElementById("velocity-run-cash-down");
   if (cashUp) cashUp.disabled = currentCashEntryIndex >= CASH_ENTRY_AMOUNTS.length - 1;
   if (cashDown) cashDown.disabled = currentCashEntryIndex <= 0;
 }
 
-async function handleShadowStrikeWagerClick() {
+async function handleVelocityRunWagerClick() {
   if (!supabaseClient || !currentUser) { openAuthModal("login"); return; }
-  if (!(await checkBanBeforeGame('shadow_strike'))) return;
-  const btn = document.getElementById("shadow-strike-wager");
+  if (!(await checkBanBeforeGame('velocity_run'))) return;
+  const btn = document.getElementById("velocity-run-wager");
   if (!btn) return;
   const cashEntry = getCurrentCashEntry();
   const now = Date.now();
-  const last = lastWagerAtByGame["shadow-strike"] || 0;
+  const last = lastWagerAtByGame["velocity-run"] || 0;
   if (now - last < WAGER_COOLDOWN_MS) {
-    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Shadow Strike tournament.`);
+    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Velocity Run tournament.`);
     return;
   }
-  if (shadowStrikeState?.inWager) {
+  if (velocityRunState?.inWager) {
     btn.style.display = "none";
     alert("You already have an active tournament run. Finish it before starting another.");
     return;
@@ -4356,41 +4356,41 @@ async function handleShadowStrikeWagerClick() {
   btn.disabled = true;
   btn.style.display = "none";
   try {
-    const match = await createCashMatchForGame("shadow-strike", cashEntry);
+    const match = await createCashMatchForGame("velocity-run", cashEntry);
     if (!match) throw new Error("Could not create cash match.");
     const slot = match.player2_id === currentUser.id ? "player2" : "player1";
-    lastWagerAtByGame["shadow-strike"] = now;
-    shadowStrikeState = shadowStrikeState || {};
-    Object.assign(shadowStrikeState, {
+    lastWagerAtByGame["velocity-run"] = now;
+    velocityRunState = velocityRunState || {};
+    Object.assign(velocityRunState, {
       inWager: true, matchId: match.id, playerSlot: slot, gameOverReported: false, latestScore: 0, cashEntry,
       matchStartedAt: matchPlayerStartedAt(match, slot) || new Date().toISOString(),
       provablyFairId: match.provablyFairId || null, serverSeedHash: match.serverSeedHash || null, serverSeed: match.serverSeed || null,
     });
     await loadCurrentUser();
-    const iframe = document.getElementById("shadow-strike-iframe");
-    if (iframe) iframe.src = `games/shadow-strike/index.html?arcade=1&v=5&seed=${encodeURIComponent(match.id)}`;
-    const scoreEl = document.getElementById("shadow-strike-score");
+    const iframe = document.getElementById("velocity-run-iframe");
+    if (iframe) iframe.src = `games/velocity-run/index.html?arcade=1&v=5&seed=${encodeURIComponent(match.id)}`;
+    const scoreEl = document.getElementById("velocity-run-score");
     if (scoreEl) scoreEl.textContent = "0";
-    const resultEl = document.getElementById("shadow-strike-wager-result");
+    const resultEl = document.getElementById("velocity-run-wager-result");
     if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both players get the same seeded patrols and shield windows.`;
-    const pfEl = document.getElementById("shadow-strike-provably-fair");
-    if (pfEl && shadowStrikeState.serverSeedHash) {
+    const pfEl = document.getElementById("velocity-run-provably-fair");
+    if (pfEl && velocityRunState.serverSeedHash) {
       pfEl.style.display = "block";
-      pfEl.innerHTML = renderProvablyFairBadge(shadowStrikeState.serverSeedHash, true);
-      pfEl.onclick = () => window.showProvablyFairInfo(shadowStrikeState.serverSeedHash, null, shadowStrikeState.matchId);
+      pfEl.innerHTML = renderProvablyFairBadge(velocityRunState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(velocityRunState.serverSeedHash, null, velocityRunState.matchId);
     }
   } catch (err) {
     console.error(err);
     alert(err.message || "Failed to start wager match.");
   } finally {
-    if (btn && !(shadowStrikeState && shadowStrikeState.inWager)) btn.disabled = false;
+    if (btn && !(velocityRunState && velocityRunState.inWager)) btn.disabled = false;
   }
 }
 
-async function handleShadowStrikeProgress(score) {
-  if (!supabaseClient || !currentUser || !shadowStrikeState?.inWager || !shadowStrikeState.matchId || !shadowStrikeState.playerSlot) return;
-  shadowStrikeState.latestScore = score;
-  try { await submitMatchScore(shadowStrikeState.matchId, shadowStrikeState.playerSlot, score, false); }
+async function handleVelocityRunProgress(score) {
+  if (!supabaseClient || !currentUser || !velocityRunState?.inWager || !velocityRunState.matchId || !velocityRunState.playerSlot) return;
+  velocityRunState.latestScore = score;
+  try { await submitMatchScore(velocityRunState.matchId, velocityRunState.playerSlot, score, false); }
   catch (err) { console.error("Failed to submit live score", err); }
 }
 
@@ -4801,13 +4801,13 @@ function stopAllGames() {
   midnightBowlingContinuePending = false;
   midnightBowlingState = null;
 
-  if (shadowStrikeMessageHandler) {
-    window.removeEventListener("message", shadowStrikeMessageHandler);
-    shadowStrikeMessageHandler = null;
+  if (velocityRunMessageHandler) {
+    window.removeEventListener("message", velocityRunMessageHandler);
+    velocityRunMessageHandler = null;
   }
-  shadowStrikeFinalSubmit = null;
-  shadowStrikeContinuePending = false;
-  shadowStrikeState = null;
+  velocityRunFinalSubmit = null;
+  velocityRunContinuePending = false;
+  velocityRunState = null;
 
   if (rainlineMessageHandler) {
     window.removeEventListener("message", rainlineMessageHandler);
@@ -5630,7 +5630,7 @@ function getWagerResultElementForGame(gameId) {
     "speed-minesweeper": "speed-minesweeper-wager-result",
     "pro-golf": "pro-golf-wager-result",
     "midnight-bowling": "midnight-bowling-wager-result",
-    "shadow-strike": "shadow-strike-wager-result",
+    "velocity-run": "velocity-run-wager-result",
     "rainline": "rainline-wager-result",
   }[gameId] || '');
 }
