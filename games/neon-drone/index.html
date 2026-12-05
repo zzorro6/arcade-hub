@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#030712" />
+    <title>Neon Drone Sprint</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud" hidden>
+      <div class="top left">
+        <div class="label">Time</div>
+        <div class="value" id="clock">1:30</div>
+        <div class="sub" id="gate-label">Gate 1</div>
+      </div>
+      <div class="top center">
+        <div class="label">Speed</div>
+        <div class="value speed-value" id="speed">8.0</div>
+        <div class="sub" id="streak">Streak ×0</div>
+      </div>
+      <div class="top right">
+        <div class="label">Score</div>
+        <div class="value" id="score">0</div>
+        <div class="sub" id="perfects">Perfect 0</div>
+      </div>
+      <div id="toast"></div>
+      <div id="hint">Drag to steer through the center of each gate</div>
+    </div>
+
+    <div id="loader">
+      <div class="brand">NEON DRONE</div>
+      <div class="loading-bar"><span></span></div>
+      <div id="loader-message">Charging the course…</div>
+    </div>
+
+    <div id="menu">
+      <div class="menu-card">
+        <div class="eyebrow">Seeded speed duel</div>
+        <h1>NEON DRONE</h1>
+        <p>Thread as many gates as possible in 90 seconds. Both paid opponents fly the exact same course.</p>
+        <div class="rules">
+          <span>Perfect centers</span>
+          <span>Streak bonuses</span>
+          <span>Speed ramps</span>
+        </div>
+        <button id="start" type="button">Start sprint</button>
+        <div class="controls">Drag anywhere to steer · WASD or arrows on PC</div>
+      </div>
+    </div>
+
+    <div id="result" hidden>
+      <div class="result-card">
+        <div class="eyebrow">Final score</div>
+        <h2 id="final-score">0</h2>
+        <div id="breakdown"></div>
+        <button id="continue" type="button">Continue</button>
+      </div>
+    </div>
+
+    <script type="module" src="./src/game.js"></script>
+  </body>
+</html>

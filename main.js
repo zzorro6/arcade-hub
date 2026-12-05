@@ -1022,6 +1022,7 @@ function setCashEntryIndex(nextIndex) {
   if (typeof updateSpeedMinesweeperCashUI === "function") updateSpeedMinesweeperCashUI();
   if (typeof updateProGolfCashUI === "function") updateProGolfCashUI();
   if (typeof updatePrimeShotCashUI === "function") updatePrimeShotCashUI();
+  if (typeof updateNeonDroneCashUI === "function") updateNeonDroneCashUI();
   if (typeof updateRainlineCashUI === "function") updateRainlineCashUI();
 }
 
@@ -1592,6 +1593,13 @@ const gameCards = [
     comingSoon: false,
   },
   {
+    id: "neon-drone",
+    title: "Neon Drone Sprint",
+    description: "90-second seeded 3D speed course. Drag to steer through neon gates, hit perfect centers, and chain streak bonuses on the exact same course as your opponent.",
+    mode: "1v1 skill",
+    comingSoon: false,
+  },
+  {
     id: "pro-golf",
     title: "Pro Golf",
     description: "One seeded par 3, 4, or 5 hole. Choose your club, aim, and set your spin. Earn distance and finish bonuses on the same course and wind as your opponent.",
@@ -1871,6 +1879,10 @@ let primeShotState = null;
 let primeShotMessageHandler = null;
 let primeShotFinalSubmit = null;
 let primeShotContinuePending = false;
+let neonDroneState = null;
+let neonDroneMessageHandler = null;
+let neonDroneFinalSubmit = null;
+let neonDroneContinuePending = false;
 let rainlineState = null;
 let rainlineMessageHandler = null;
 let rainlineBootTimer = null;
@@ -1885,6 +1897,7 @@ let rainlineContinuePending = false;
 let germsWagerMode = "cash"; // "coin" or "cash" (coin wagers hidden for now)
 const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "terminal", "ridgeline", "dockside", "crescent"];
 const PRIME_SHOT_MATCH_TIMEOUT_MS = 180000;
+const NEON_DRONE_MATCH_TIMEOUT_MS = 180000;
 
 function lockGameArea() {
   const root = document.getElementById("game-root");
@@ -1935,6 +1948,7 @@ function formatMatchClock(ms) {
 function activeTimedMatch() {
   if (currentGameId === 'pro-golf') return { state: proGolfState, scoreId: 'pro-golf-score', resultId: 'pro-golf-wager-result', timeoutMs: MATCH_TIMEOUT_MS };
   if (currentGameId === 'prime-shot') return { state: primeShotState, scoreId: 'prime-shot-score', resultId: 'prime-shot-wager-result', timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS };
+  if (currentGameId === 'neon-drone') return { state: neonDroneState, scoreId: 'neon-drone-score', resultId: 'neon-drone-wager-result', timeoutMs: NEON_DRONE_MATCH_TIMEOUT_MS };
   if (currentGameId === 'rainline') return { state: rainlineState, scoreId: 'rainline-score', resultId: 'rainline-wager-result', timeoutMs: RAINLINE_MATCH_TIMEOUT_MS };
   return null;
 }
@@ -2070,7 +2084,7 @@ function unlockGameArea() {
     exit.className = 'btn btn-secondary';
     exit.textContent = 'Forfeit / Exit';
     exit.onclick = async () => {
-      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'rainline': rainlineState, 'night-shift': nightShiftState };
+      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'neon-drone': neonDroneState, 'rainline': rainlineState, 'night-shift': nightShiftState };
       const state = states[currentGameId];
       const confirmed = await showPlayConfirmation(state?.inWager
         ? {
@@ -2105,7 +2119,7 @@ function unlockGameArea() {
     shell?.append(toolbar);
     const warning = document.createElement('div');
     warning.id = 'play-warning';
-    warning.className = [proGolfState, primeShotState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
+    warning.className = [proGolfState, primeShotState, neonDroneState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
     warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
     shell?.append(warning);
   }
@@ -2184,6 +2198,8 @@ function renderGameScreen() {
     mountProGolf();
   } else if (currentGameId === "prime-shot") {
     mountPrimeShot();
+  } else if (currentGameId === "neon-drone") {
+    mountNeonDrone();
   } else if (currentGameId === "rainline") {
     mountRainline();
   } else {
@@ -2193,7 +2209,7 @@ function renderGameScreen() {
 
   // The game stays locked behind an overlay until the player picks Start
   // Tournament (any *-wager button) or Practice — no free preview play.
-  const inWager = [proGolfState, primeShotState, rainlineState, nightShiftState].some((s) => s?.inWager);
+  const inWager = [proGolfState, primeShotState, neonDroneState, rainlineState, nightShiftState].some((s) => s?.inWager);
   if (!inWager) lockGameArea();
   else unlockGameArea();
   shell.addEventListener("click", async (e) => {
@@ -2201,7 +2217,7 @@ function renderGameScreen() {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const check = setInterval(() => {
       if (!document.body.contains(shell)) { clearInterval(check); return; }
-      const active = [proGolfState, primeShotState, rainlineState, nightShiftState].some((state) => state?.inWager);
+      const active = [proGolfState, primeShotState, neonDroneState, rainlineState, nightShiftState].some((state) => state?.inWager);
       if (active) { clearInterval(check); unlockGameArea(); }
     }, 100);
     setTimeout(() => clearInterval(check), 30000);
@@ -3992,6 +4008,200 @@ async function handlePrimeShotProgress(score) {
   }
 }
 
+function finishNeonDroneAfterContinue() {
+  if (neonDroneContinuePending) return;
+  neonDroneContinuePending = true;
+  const wasPaid = Boolean(neonDroneState?.matchId);
+  void Promise.resolve(neonDroneFinalSubmit).finally(() => {
+    exitGameFullscreen();
+    stopAllGames();
+    currentView = 'hub';
+    currentGameId = null;
+    if (wasPaid) hubPanel = 'results';
+    render();
+    neonDroneFinalSubmit = null;
+    neonDroneContinuePending = false;
+  });
+}
+
+function mountNeonDrone() {
+  const root = document.getElementById("game-root");
+  const practiceSeed = crypto.randomUUID();
+  const gameUrl = neonDroneState?.inWager && neonDroneState.matchId
+    ? `games/neon-drone/index.html?arcade=1&v=1&seed=${encodeURIComponent(neonDroneState.matchId)}`
+    : `games/neon-drone/index.html?arcade=1&v=1&seed=${encodeURIComponent(practiceSeed)}`;
+  root.innerHTML = `
+    <div class="germs-layout">
+      <div class="germs-top">
+        <div class="small-text">Score this run</div>
+        <div class="chicken-score" id="neon-drone-score">0</div>
+        <button class="btn btn-secondary" id="neon-drone-wager">Start Tournament</button>
+        <div id="neon-drone-cash-controls">
+          <div class="bet-controls">
+            <button class="bet-btn" id="neon-drone-cash-down">-</button>
+            <span class="bet-label" id="neon-drone-cash-label">Entry: $1.00</span>
+            <button class="bet-btn" id="neon-drone-cash-up">+</button>
+          </div>
+          <div class="small-text" id="neon-drone-cash-payout" style="margin-top:0.15rem; min-height:1em;">Win: $1.70</div>
+        </div>
+      </div>
+      <div class="card" data-leaderboard-card="true" style="margin-top:0.5rem; margin-bottom:0.75rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Neon Drone Sprint</h3>
+          <button id="neon-drone-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
+        </div>
+        <div id="neon-drone-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
+      </div>
+      <div class="pro-golf-frame-wrap neon-drone-frame-wrap">
+        <iframe id="neon-drone-iframe" title="Neon Drone Sprint" src="${gameUrl}" allow="autoplay"></iframe>
+      </div>
+      <div class="small-text" style="margin-top:0.5rem;">Thread neon gates for 90 seconds. Drag anywhere to steer; perfect centers, streaks, and rising speed earn more points.</div>
+      <div class="small-text" id="neon-drone-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
+      <div id="neon-drone-provably-fair" style="margin-top:0.5rem;display:none;"></div>
+    </div>
+  `;
+
+  document.getElementById("neon-drone-wager")?.addEventListener("click", handleNeonDroneWagerClick);
+  document.getElementById("neon-drone-cash-down")?.addEventListener("click", () => decreaseCashEntry());
+  document.getElementById("neon-drone-cash-up")?.addEventListener("click", () => increaseCashEntry());
+  updateNeonDroneCashUI();
+  loadLeaderboardForGame("neon-drone", "neon-drone-leaderboard");
+  document.getElementById("neon-drone-leaderboard-refresh")?.addEventListener("click", () => {
+    loadLeaderboardForGame("neon-drone", "neon-drone-leaderboard");
+  });
+
+  if (neonDroneMessageHandler) window.removeEventListener("message", neonDroneMessageHandler);
+  neonDroneMessageHandler = async (event) => {
+    const iframe = document.getElementById("neon-drone-iframe");
+    if (!iframe || event.source !== iframe.contentWindow || !event.data) return;
+    if (neonDroneState?.inWager && event.data.seed && event.data.seed !== String(neonDroneState.matchId)) return;
+    if (event.data.type === 'neon-drone-started') {
+      if (neonDroneState?.inWager) neonDroneState.matchStartedAt = new Date().toISOString();
+    } else if (event.data.type === 'neon-drone-progress') {
+      const score = Number(event.data.score);
+      if (Number.isSafeInteger(score) && score >= 0 && score <= 50000) {
+        const scoreEl = document.getElementById("neon-drone-score");
+        if (scoreEl) scoreEl.textContent = String(score);
+        void handleNeonDroneProgress(score);
+      }
+    } else if (event.data.type === 'neon-drone-gameover') {
+      const score = Number(event.data.score);
+      if (!Number.isSafeInteger(score) || score < 0 || score > 50000) return;
+      const scoreEl = document.getElementById("neon-drone-score");
+      if (scoreEl) scoreEl.textContent = String(score);
+      if (neonDroneState) neonDroneState.latestScore = score;
+      document.getElementById('play-toolbar')?.remove();
+      if (neonDroneState?.inWager) {
+        neonDroneFinalSubmit = submitTimedOutMatch('Time expired. Your final Neon Drone score was submitted.', score, false);
+      }
+    } else if (event.data.type === 'neon-drone-continue') {
+      finishNeonDroneAfterContinue();
+    }
+  };
+  window.addEventListener("message", neonDroneMessageHandler);
+
+  if (neonDroneState?.inWager) {
+    document.getElementById("neon-drone-wager")?.style.setProperty('display', 'none');
+    document.getElementById("neon-drone-cash-controls")?.style.setProperty('display', 'none');
+    const pfEl = document.getElementById("neon-drone-provably-fair");
+    if (pfEl && neonDroneState.serverSeedHash) {
+      pfEl.style.display = "block";
+      pfEl.innerHTML = renderProvablyFairBadge(neonDroneState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(neonDroneState.serverSeedHash, neonDroneState.serverSeed, neonDroneState.matchId);
+    }
+  }
+}
+
+function updateNeonDroneCashUI() {
+  const entry = getCurrentCashEntry();
+  const payout = entry * 2 * 0.85;
+  const cashLabel = document.getElementById("neon-drone-cash-label");
+  const cashPayout = document.getElementById("neon-drone-cash-payout");
+  if (cashLabel) cashLabel.textContent = `Entry: $${entry.toFixed(2)}`;
+  if (cashPayout) cashPayout.textContent = `Win: $${payout.toFixed(2)}`;
+  const cashUp = document.getElementById("neon-drone-cash-up");
+  const cashDown = document.getElementById("neon-drone-cash-down");
+  if (cashUp) cashUp.disabled = currentCashEntryIndex >= CASH_ENTRY_AMOUNTS.length - 1;
+  if (cashDown) cashDown.disabled = currentCashEntryIndex <= 0;
+}
+
+async function handleNeonDroneWagerClick() {
+  if (!supabaseClient || !currentUser) {
+    openAuthModal("login");
+    return;
+  }
+  const canPlay = await checkBanBeforeGame('neon_drone');
+  if (!canPlay) return;
+  const btn = document.getElementById("neon-drone-wager");
+  if (!btn) return;
+  const cashEntry = getCurrentCashEntry();
+  const now = Date.now();
+  const last = lastWagerAtByGame["neon-drone"] || 0;
+  if (now - last < WAGER_COOLDOWN_MS) {
+    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Neon Drone tournament.`);
+    return;
+  }
+  if (neonDroneState?.inWager) {
+    btn.style.display = "none";
+    alert("You already have an active tournament run. Finish it before starting another.");
+    return;
+  }
+  if ((currentUser.cash_balance ?? 0) < cashEntry) {
+    alert(`Not enough cash for a $${cashEntry.toFixed(2)} entry. Please deposit more.`);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.style.display = "none";
+  try {
+    const match = await createCashMatchForGame("neon-drone", cashEntry);
+    if (!match) throw new Error("Could not create cash match.");
+    const slot = match.player2_id === currentUser.id ? "player2" : "player1";
+    lastWagerAtByGame["neon-drone"] = now;
+    neonDroneState = neonDroneState || {};
+    Object.assign(neonDroneState, {
+      inWager: true,
+      matchId: match.id,
+      playerSlot: slot,
+      gameOverReported: false,
+      latestScore: 0,
+      cashEntry,
+      matchStartedAt: matchPlayerStartedAt(match, slot) || new Date().toISOString(),
+      provablyFairId: match.provablyFairId || null,
+      serverSeedHash: match.serverSeedHash || null,
+      serverSeed: match.serverSeed || null,
+    });
+    await loadCurrentUser();
+    const iframe = document.getElementById("neon-drone-iframe");
+    if (iframe) iframe.src = `games/neon-drone/index.html?arcade=1&v=1&seed=${encodeURIComponent(match.id)}`;
+    const scoreEl = document.getElementById("neon-drone-score");
+    if (scoreEl) scoreEl.textContent = "0";
+    const resultEl = document.getElementById("neon-drone-wager-result");
+    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both players get the same seeded gate course.`;
+    const pfEl = document.getElementById("neon-drone-provably-fair");
+    if (pfEl && neonDroneState.serverSeedHash) {
+      pfEl.style.display = "block";
+      pfEl.innerHTML = renderProvablyFairBadge(neonDroneState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(neonDroneState.serverSeedHash, null, neonDroneState.matchId);
+    }
+  } catch (err) {
+    console.error(err);
+    alert(err.message || "Failed to start wager match.");
+  } finally {
+    if (btn && !(neonDroneState && neonDroneState.inWager)) btn.disabled = false;
+  }
+}
+
+async function handleNeonDroneProgress(score) {
+  if (!supabaseClient || !currentUser || !neonDroneState?.inWager || !neonDroneState.matchId || !neonDroneState.playerSlot) return;
+  neonDroneState.latestScore = score;
+  try {
+    await submitMatchScore(neonDroneState.matchId, neonDroneState.playerSlot, score, false);
+  } catch (err) {
+    console.error("Failed to submit live score", err);
+  }
+}
+
 function cancelRainlineReload() {
   if (rainlineReloadTimer) clearTimeout(rainlineReloadTimer);
   rainlineReloadTimer = null;
@@ -4390,6 +4600,14 @@ function stopAllGames() {
   primeShotFinalSubmit = null;
   primeShotContinuePending = false;
   primeShotState = null;
+
+  if (neonDroneMessageHandler) {
+    window.removeEventListener("message", neonDroneMessageHandler);
+    neonDroneMessageHandler = null;
+  }
+  neonDroneFinalSubmit = null;
+  neonDroneContinuePending = false;
+  neonDroneState = null;
 
   if (rainlineMessageHandler) {
     window.removeEventListener("message", rainlineMessageHandler);
@@ -5211,6 +5429,7 @@ function getWagerResultElementForGame(gameId) {
     "color-rush": "color-rush-wager-result",
     "speed-minesweeper": "speed-minesweeper-wager-result",
     "pro-golf": "pro-golf-wager-result",
+    "neon-drone": "neon-drone-wager-result",
     "rainline": "rainline-wager-result",
   }[gameId] || '');
 }

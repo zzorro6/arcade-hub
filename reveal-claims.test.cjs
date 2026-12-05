@@ -10,6 +10,7 @@ const adminSource = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
 const sql = fs.readFileSync(path.join(__dirname, 'reveal-claims.sql'), 'utf8');
 const moneySql = fs.readFileSync(path.join(__dirname, 'money-hardening.sql'), 'utf8');
 const primeShotSource = fs.readFileSync(path.join(__dirname, 'games', 'prime-shot', 'src', 'game.js'), 'utf8');
+const neonDroneSource = fs.readFileSync(path.join(__dirname, 'games', 'neon-drone', 'src', 'game.js'), 'utf8');
 const helper = source.slice(source.indexOf('async function requestMatchReveal('), source.indexOf('async function loadLeaderboardForGame('));
 const matchId = '10000000-0000-4000-8000-000000000001';
 const userId = '20000000-0000-4000-8000-000000000002';
@@ -189,7 +190,7 @@ test('Rainline uses seed-selected maps, live scores, and the shared timed submis
   assert.match(source, /rainline-ready/);
   assert.match(source, /rainline-boot/);
   assert.match(source, /__rainlineBoot/);
-  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','neon-drone','rainline'/);
   const gameCardsSource = source.match(/const gameCards = \[[\s\S]*?\n\];/)?.[0] || '';
   for (const removedId of ['flappy-race', 'speed-dash', 'avoid-germs', 'geometry-rush', 'color-rush', 'speed-minesweeper']) {
     assert.equal(gameCardsSource.includes(`id: "${removedId}"`), false);
@@ -232,7 +233,38 @@ test('Prime Shot uses a seeded 90-second paid flow and Continue handoff', () => 
   assert.match(source, /'prime-shot': primeShotState/);
   assert.match(source, /currentGameId === 'prime-shot'/);
   assert.match(source, /timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS/);
-  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','neon-drone','rainline'/);
+});
+
+test('Neon Drone uses a seeded 90-second paid flow and Continue handoff', () => {
+  assert.match(source, /id: "neon-drone"/);
+  assert.match(source, /title: "Neon Drone Sprint"/);
+  assert.match(source, /mountNeonDrone\(\)/);
+  assert.match(source, /games\/neon-drone\/index\.html\?arcade=1/);
+  assert.match(source, /seed=\$\{encodeURIComponent\(neonDroneState\.matchId\)\}/);
+  assert.match(source, /latestScore: 0/);
+  assert.match(source, /neonDroneState\.latestScore = score/);
+  assert.match(source, /submitMatchScore\(neonDroneState\.matchId, neonDroneState\.playerSlot, score, false\)/);
+  assert.match(neonDroneSource, /rngFor\(`\$\{seed\}:course`\)/);
+  assert.match(neonDroneSource, /for \(let i = 0; i < 100; i\+\+\)/);
+  assert.match(source, /neon-drone-started/);
+  assert.match(source, /neon-drone-progress/);
+  assert.match(source, /neon-drone-gameover/);
+  assert.match(source, /neon-drone-continue/);
+  assert.match(neonDroneSource, /neon-drone-ready/);
+  assert.match(neonDroneSource, /__neonDroneBoot/);
+  assert.match(neonDroneSource, /neon-drone-boot/);
+  assert.match(neonDroneSource, /MATCH_SECONDS = 90/);
+  assert.match(neonDroneSource, /touchstart/);
+  assert.match(neonDroneSource, /arcade-score-request/);
+  assert.match(source, /finishNeonDroneAfterContinue/);
+  assert.match(source, /Promise\.resolve\(neonDroneFinalSubmit\)/);
+  assert.match(source, /createCashMatchForGame\("neon-drone", cashEntry\)/);
+  assert.match(source, /updateNeonDroneCashUI\(\)/);
+  assert.match(source, /'neon-drone': neonDroneState/);
+  assert.match(source, /currentGameId === 'neon-drone'/);
+  assert.match(source, /timeoutMs: NEON_DRONE_MATCH_TIMEOUT_MS/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','neon-drone','rainline'/);
 });
 
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {

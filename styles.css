@@ -2002,6 +2002,7 @@ img, canvas, iframe, svg {
   .game-card--night-shift .game-card-art { background: radial-gradient(circle at 50% 75%, #b91c1c, #111827 47%, #030712); }
   .game-card--pro-golf .game-card-art { background: linear-gradient(170deg, #86efac, #16a34a 45%, #1d4ed8 80%, #0b1f5e); }
   .game-card--prime-shot .game-card-art { background: radial-gradient(circle at 58% 28%, #f97316, #7c2d12 42%, #07111f); }
+  .game-card--neon-drone .game-card-art { background: radial-gradient(circle at 62% 28%, #22d3ee, #701a75 44%, #020617); }
   .game-card--rainline .game-card-art { background: radial-gradient(circle at 70% 25%, #ffcc4d, #9a3bd8 44%, #08060f); }
 
   .game-ribbon,
@@ -2254,6 +2255,7 @@ img, canvas, iframe, svg {
   .game-card--night-shift .game-card-art { background: radial-gradient(circle at 50% 75%, #b91c1c, #111827 47%, #030712); }
   .game-card--pro-golf .game-card-art { background: linear-gradient(170deg, #86efac, #16a34a 45%, #1d4ed8 80%, #0b1f5e); }
   .game-card--prime-shot .game-card-art { background: radial-gradient(circle at 58% 28%, #f97316, #7c2d12 42%, #07111f); }
+  .game-card--neon-drone .game-card-art { background: radial-gradient(circle at 62% 28%, #22d3ee, #701a75 44%, #020617); }
   .game-card--rainline .game-card-art { background: radial-gradient(circle at 70% 25%, #ffcc4d, #9a3bd8 44%, #08060f); }
   .hub-game-grid .game-ribbon { display: block; position: absolute; z-index: 4; top: 12px; left: -26px; width: 110px; padding: 5px; transform: rotate(-40deg); background: #168eea; color: #fff; font-size: 10px; font-weight: 800; text-align: center; text-transform: uppercase; }
   .hub-game-grid .game-live-badge { display: flex; position: absolute; z-index: 4; top: 12px; right: 12px; align-items: center; padding: 6px 9px; border-radius: 20px; background: #0b1425b8; color: #fff; font-size: 10px; font-weight: 800; }
