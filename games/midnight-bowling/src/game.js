@@ -141,9 +141,9 @@ function buildRack() {
 function buildScene() {
   setBoot('renderer');
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -201,7 +201,7 @@ function buildScene() {
 
   ball = new THREE.Group();
   const ballCore = mesh(
-    new THREE.SphereGeometry(BALL_RADIUS, 42, 30),
+    new THREE.SphereGeometry(BALL_RADIUS, 30, 20),
     new THREE.MeshPhysicalMaterial({ color: 0x312e81, roughness: 0.16, metalness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 }),
     0, 0, 0,
     ball
@@ -313,7 +313,7 @@ function resolveThrow() {
     }
   }
   const pocket = centerQuality > 0.82 && !gutter;
-  const quick = Math.max(0, 55 - Math.round(releaseMs * 0.075));
+  const quick = Math.round(clamp(75 - releaseMs * 0.055, 0, 75));
   const pinsGain = knocked * 80;
   const strikeGain = knocked === 10 ? 250 : 0;
   const pocketGain = pocket && knocked >= 8 ? 60 : 0;
@@ -321,12 +321,13 @@ function resolveThrow() {
   streak = goodRack ? streak + 1 : 0;
   if (knocked === 10) strikeCount++;
   const streakGain = goodRack ? Math.min(150, Math.max(0, streak - 1) * 25) : 0;
-  const total = pinsGain + strikeGain + pocketGain + streakGain + (goodRack ? quick : 0);
+  const quickGain = knocked > 0 ? quick : 0;
+  const total = pinsGain + strikeGain + pocketGain + streakGain + quickGain;
   pinPoints += pinsGain;
   strikeBonus += strikeGain;
   pocketBonus += pocketGain;
   streakBonus += streakGain;
-  speedBonus += goodRack ? quick : 0;
+  speedBonus += quickGain;
   score += total;
   showToast(gutter ? 'GUTTER BALL' : knocked === 10 ? `STRIKE +${total}` : `${knocked} PINS +${total}`);
   updateScore();
