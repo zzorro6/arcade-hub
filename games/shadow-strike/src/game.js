@@ -27,7 +27,7 @@ const rngFor = (text) => { const next = hashSeed(text); return () => next() / 42
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 let renderer, scene, camera, rain, pulseLight;
-let actors = [], contractIndex = -1, contractAge = 0, contractDuration = 7.2, resolving = false, contractAttempts = 0, shotCooldownUntil = 0;
+let actors = [], contractIndex = -1, contractAge = 0, contractDuration = 8.2, resolving = false, contractAttempts = 0, shotCooldownUntil = 0, ammo = 3, reloadTimer = null;
 let started = false, ended = false, remaining = MATCH_SECONDS, score = 0, streak = 0, perfectCount = 0;
 let hitPoints = 0, perfectBonus = 0, streakBonus = 0, speedBonus = 0;
 let aim = { x: 0, y: 1.7, px: 0, py: 0 }, dragging = false, dragStarted = 0, toastTimer = null, lastTime = performance.now();
@@ -48,8 +48,11 @@ function contractSpec(index) {
     phase: rng() * Math.PI * 2,
     shieldCycle: Math.max(1.65, 2.9 - index * 0.025),
     shieldOffset: rng() * 1.4,
+    targetFloor: Math.floor(rng() * 3),
+    guardFloor: Math.floor(rng() * 3),
+    civilianFloor: Math.floor(rng() * 3),
     decoyOffset: (rng() < 0.5 ? -1 : 1) * (0.9 + rng() * 0.5),
-    value: 130 + Math.floor(rng() * 4) * 20,
+    value: 150 + Math.floor(rng() * 5) * 25,
   };
 }
 function mesh(geometry, material, x = 0, y = 0, z = 0, parent = scene) {
@@ -82,9 +85,9 @@ function buildScene() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020617);
   scene.fog = new THREE.FogExp2(0x020617, 0.045);
-  camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 90);
-  camera.position.set(0, 3.1, 5.5);
-  camera.lookAt(0, 1.35, -11);
+  camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 90);
+  camera.position.set(0, 3.0, 5.8);
+  camera.lookAt(0, 1.8, -11);
   scene.add(new THREE.HemisphereLight(0xa5f3fc, 0x020617, 1.25));
   const key = new THREE.DirectionalLight(0x93c5fd, 1.8); key.position.set(-5, 8, 4); scene.add(key);
   const magenta = new THREE.PointLight(0xe879f9, 28, 25); magenta.position.set(-4, 3, -9); scene.add(magenta);
@@ -98,8 +101,14 @@ function buildScene() {
     const x = -4.1 + i * 1.35;
     mesh(new THREE.BoxGeometry(0.12, 1.15 + (i % 3) * 0.35, 0.9), new THREE.MeshStandardMaterial({ color: 0x172033, roughness: 0.55 }), x, 0.55, -13.5 - (i % 2) * 1.2);
   }
+  for (let floor = 0; floor < 3; floor++) {
+    mesh(new THREE.BoxGeometry(9.4, 0.12, 0.22), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.3 }), 0, floor * 1.15, -12.8);
+    for (let i = 0; i < 6; i++) {
+      mesh(new THREE.BoxGeometry(0.12, 1.0, 0.18), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.3, roughness: 0.45 }), -4.4 + i * 1.75, floor * 1.15 + 0.55, -13.05);
+    }
+  }
   for (let i = 0; i < 5; i++) {
-    mesh(new THREE.BoxGeometry(0.08, 0.08, 1.8), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xf59e0b : 0x22d3ee }), -4.55 + i * 2.25, 3.8, -15.8);
+    mesh(new THREE.BoxGeometry(0.08, 0.08, 1.8), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xf59e0b : 0x22d3ee }), -4.55 + i * 2.25, 4.25, -15.8);
   }
   const rainGeo = new THREE.BufferGeometry(); const points = [];
   for (let i = 0; i < 500; i++) points.push((Math.random() - 0.5) * 12, Math.random() * 7, -2 - Math.random() * 20);
@@ -113,17 +122,17 @@ function removeActors() { actors.forEach((actor) => scene.remove(actor.group)); 
 function spawnContract(index) {
   removeActors();
   const spec = contractSpec(index);
-  contractAge = 0; resolving = false; contractAttempts = 0; shotCooldownUntil = 0;
+  contractAge = 0; resolving = false; contractAttempts = 0; shotCooldownUntil = 0; ammo = 3; clearTimeout(reloadTimer);
   actors = [
-    { kind: 'target', spec, group: person(0x7f1d1d, 0xfbbf24), baseX: spec.targetLane, x: spec.targetLane, y: 1.05, z: -11.5, phase: spec.phase, amp: spec.amp, speed: spec.speed },
-    { kind: 'guard', spec, group: person(0x1e293b, 0x38bdf8), baseX: spec.targetLane + spec.decoyOffset, x: spec.targetLane + spec.decoyOffset, y: 1.05, z: -10.4, phase: spec.phase + 1.4, amp: spec.amp * 0.75, speed: spec.speed * 0.82 },
-    { kind: 'civilian', spec, group: person(0xe5e7eb, 0x94a3b8), baseX: spec.targetLane - spec.decoyOffset, x: spec.targetLane - spec.decoyOffset, y: 1.05, z: -12.6, phase: spec.phase + 2.8, amp: spec.amp * 0.55, speed: spec.speed * 0.65 },
+    { kind: 'target', spec, group: person(0x7f1d1d, 0xfbbf24), baseX: spec.targetLane, x: spec.targetLane, y: 1.05 + spec.targetFloor * 1.15, floorY: spec.targetFloor * 1.15, z: -11.5, phase: spec.phase, amp: spec.amp, speed: spec.speed },
+    { kind: 'guard', spec, group: person(0x1e293b, 0x38bdf8), baseX: spec.targetLane + spec.decoyOffset, x: spec.targetLane + spec.decoyOffset, y: 1.05 + spec.guardFloor * 1.15, floorY: spec.guardFloor * 1.15, z: -10.4, phase: spec.phase + 1.4, amp: spec.amp * 0.82, speed: spec.speed * 0.9 },
+    { kind: 'civilian', spec, group: person(0xe5e7eb, 0x94a3b8), baseX: spec.targetLane - spec.decoyOffset, x: spec.targetLane - spec.decoyOffset, y: 1.05 + spec.civilianFloor * 1.15, floorY: spec.civilianFloor * 1.15, z: -12.6, phase: spec.phase + 2.8, amp: spec.amp * 0.6, speed: spec.speed * 0.72 },
   ];
   actors.forEach((actor) => scene.add(actor.group));
   contractEl.textContent = `Contract ${index + 1}`;
 }
 function updateScore() {
-  scoreEl.textContent = String(score); streakEl.textContent = `Streak ×${streak}`; perfectEl.textContent = `Perfect ${perfectCount}`;
+  scoreEl.textContent = String(score); streakEl.textContent = `Streak ×${streak} · Ammo ${ammo}/3`; perfectEl.textContent = `Perfect ${perfectCount}`;
   live.hits.textContent = String(hitPoints); live.perfect.textContent = String(perfectBonus); live.streak.textContent = String(streakBonus); live.speed.textContent = String(speedBonus);
   window.parent.postMessage({ type: 'shadow-strike-progress', score, seed }, '*');
 }
@@ -152,7 +161,7 @@ function updateActors(dt) {
   statusEl.style.color = target && targetExposed(target) ? '#fbbf24' : '#67e8f9';
   for (const actor of actors) {
     actor.x = actor.baseX + Math.sin(contractAge * actor.speed + actor.phase) * actor.amp;
-    actor.group.position.set(actor.x, 0, actor.z);
+    actor.group.position.set(actor.x, actor.floorY, actor.z);
     actor.group.rotation.y = Math.cos(contractAge * actor.speed + actor.phase) * 0.35;
     if (actor.kind === 'target') {
       const exposed = targetExposed(actor);
@@ -173,8 +182,9 @@ function setAim(point) {
   scope.style.setProperty('--aim-x', `${aim.px}px`); scope.style.setProperty('--aim-y', `${aim.py}px`);
 }
 function fire() {
-  if (!started || ended || resolving || !actors.length || performance.now() < shotCooldownUntil) return;
-  resolving = true; shotCooldownUntil = performance.now() + 650; contractAttempts++;
+  if (!started || ended || resolving || !actors.length || performance.now() < shotCooldownUntil || ammo <= 0) return;
+  resolving = true; ammo--; contractAttempts++;
+  shotCooldownUntil = performance.now() + (ammo === 0 ? 950 : 420);
   camera.updateMatrixWorld(true);
   raycaster.setFromCamera(aimNdc, camera);
   let best = null, bestDist = Infinity;
@@ -188,12 +198,18 @@ function fire() {
   const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.9 }));
   scene.add(beam); beams.push({ mesh: beam, life: 0.28 }); pulseLight.position.set(aim.x, aim.y, -10); pulseLight.intensity = 22;
   const releaseMs = performance.now() - dragStarted;
-  const retry = () => { setTimeout(() => { resolving = false; }, 420); };
+  const retry = () => {
+    reloadTimer = setTimeout(() => {
+      if (ammo === 0) { ammo = 3; showToast('MAGAZINE READY'); }
+      resolving = false; updateScore();
+    }, ammo === 0 ? 950 : 420);
+    updateScore();
+  };
   if (bestDist > 0.58) { streak = 0; showToast(`SHOT MISSED${contractAttempts === 1 ? ' · RELOADING' : ''}`); updateScore(); retry(); return; }
   if (best.kind !== 'target') { streak = 0; showToast(`${best.kind === 'civilian' ? 'WRONG TARGET' : 'GUARD ALERT'} · RELOADING`); updateScore(); retry(); return; }
   if (!targetExposed(best)) { streak = 0; showToast('SHIELDED · RELOADING'); updateScore(); retry(); return; }
   const exposure = ((contractAge + best.spec.shieldOffset) % best.spec.shieldCycle) / best.spec.shieldCycle;
-  const perfect = exposure > 0.67;
+  const perfect = exposure > 0.67 && bestDist <= 0.24;
   streak++; if (perfect) perfectCount++;
   const attemptMultiplier = contractAttempts === 1 ? 1 : contractAttempts === 2 ? 0.65 : 0.4;
   const base = Math.round(best.spec.value * attemptMultiplier);
