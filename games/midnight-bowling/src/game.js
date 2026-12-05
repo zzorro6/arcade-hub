@@ -21,7 +21,6 @@ const hud = $('hud'), loader = $('loader'), menu = $('menu'), result = $('result
 const clockEl = $('clock'), scoreEl = $('score'), streakEl = $('streak'), rackEl = $('rack-label');
 const pinsEl = $('pins'), strikesEl = $('strikes'), toastEl = $('toast'), hintEl = $('hint');
 const powerFill = document.querySelector('#power-meter i');
-const aimDot = document.querySelector('#aim-guide i');
 
 function hashSeed(text) {
   let h = 1779033703 ^ text.length;
@@ -293,7 +292,7 @@ function resolveThrow() {
       minDistance = Math.min(minDistance, Math.hypot(trajectoryX(t, aim, curve, startX) - pin.x, 0));
     }
     const direct = minDistance < 0.38;
-    const chain = !gutter && minDistance < 1.25 && centerQuality * 0.68 + powerQuality * 0.28 + pin.chain * 0.65 > 1.16;
+    const chain = !gutter && minDistance < 1.25 && centerQuality * 0.68 + powerQuality * 0.28 + pin.chain * 0.65 > 1.08;
     pin.knocked = !gutter && (direct || chain);
     if (pin.knocked) {
       knocked++;
@@ -351,7 +350,7 @@ function moveDrag(point) {
   const power = clamp((drag.startY - drag.y) / (innerHeight * 0.42), 0, 1);
   const aim = clamp((drag.x - drag.startX) / (innerWidth * 0.25), -1.25, 1.25);
   powerFill.style.height = `${power * 100}%`;
-  aimDot.style.transform = `translateX(calc(-50% + ${aim * 92}px))`;
+  ball.position.x = rackStartX + aim * 0.28;
 }
 function releaseDrag() {
   if (!drag.active) return;
@@ -390,7 +389,7 @@ function updateKeyboard(dt) {
   if (keys.has('arrowleft') || keys.has('a')) pcAim -= dt * 1.8;
   if (keys.has('arrowright') || keys.has('d')) pcAim += dt * 1.8;
   pcAim = clamp(pcAim, -1.25, 1.25);
-  aimDot.style.transform = `translateX(calc(-50% + ${pcAim * 92}px))`;
+  ball.position.x = rackStartX + pcAim * 0.28;
   if (spaceChargeStart) {
     keyboardPower = clamp((performance.now() - spaceChargeStart) / 700, 0.16, 1);
     powerFill.style.height = `${keyboardPower * 100}%`;
