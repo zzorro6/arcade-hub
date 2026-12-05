@@ -22,7 +22,11 @@ body { background: radial-gradient(circle at 50% 20%, #172554 0, #020617 68%); }
 .sub { margin-top: 3px; color: #cbd5e1; font-size: 11px; }
 #toast { position: absolute; top: 33%; left: 50%; transform: translateX(-50%); color: #a5f3fc; font-family: Orbitron, sans-serif; font-size: clamp(20px, 5vw, 38px); font-weight: 900; text-align: center; text-shadow: 0 4px 20px #000, 0 0 30px #22d3ee; opacity: 0; transition: opacity .16s, transform .16s; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(-12px); }
-#hint { position: absolute; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); left: 16px; color: #dbeafe; font-size: 12px; font-weight: 700; text-align: center; text-shadow: 0 2px 10px #000; }
+#sticks { position: absolute; inset: auto 0 max(24px, env(safe-area-inset-bottom)) 0; display: flex; justify-content: space-between; padding: 0 22px; pointer-events: none; }
+.stick { position: relative; width: 112px; height: 112px; border: 1px solid #67e8f94d; border-radius: 50%; background: radial-gradient(circle, #67e8f918, #020617a8); box-shadow: 0 10px 30px #0009, inset 0 0 24px #22d3ee18; pointer-events: auto; touch-action: none; }
+.stick span { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); color: #67e8f9; font-size: 8px; font-weight: 900; letter-spacing: .12em; white-space: nowrap; text-shadow: 0 2px 8px #000; }
+.stick i { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f8fafc, #67e8f9 45%, #155e75); box-shadow: 0 0 18px #22d3ee88; transform: translate(-50%, -50%); }
+#hint { position: absolute; right: 16px; bottom: max(142px, calc(env(safe-area-inset-bottom) + 124px)); left: 16px; color: #dbeafe; font-size: 12px; font-weight: 700; text-align: center; text-shadow: 0 2px 10px #000; }
 
 #loader, #menu, #result { display: grid; place-items: center; padding: 18px; background: radial-gradient(circle at 50% 22%, #1e1b4b 0, #07101f 50%, #020617 100%); }
 #loader { z-index: 30; align-content: center; gap: 18px; }
