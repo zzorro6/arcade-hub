@@ -167,7 +167,7 @@ function buildScene() {
   scene.add(glow);
   for (const side of [-1, 1]) {
     const spot = new THREE.SpotLight(side < 0 ? 0x67e8f9 : 0xfbbf24, 260, 28, Math.PI / 5, 0.45, 1.4);
-    spot.position.set(side * 5.8, 8.5, -3);
+    spot.position.set(side * 6.4, 12.5, -3);
     spot.target.position.set(0, 0, -7.5);
     scene.add(spot, spot.target);
   }
@@ -242,10 +242,10 @@ function buildScene() {
     roundedBox(0.08, 0.08, 12.7, 0xf8fafc, side * 5.78, 1.72, -7.4, 0.75);
   }
   for (const z of [-13.8, -9.5, -5.2, -0.9]) {
-    roundedBox(13.8, 0.12, 0.16, 0x26364f, 0, 6.6, z, 0.85);
+    roundedBox(13.8, 0.12, 0.16, 0x26364f, 0, 12.8, z, 0.85);
   }
   for (const x of [-4.8, 0, 4.8]) {
-    roundedBox(0.14, 0.14, 16, 0x1e293b, x, 6.55, -7.4, 0.8);
+    roundedBox(0.14, 0.14, 16, 0x1e293b, x, 12.75, -7.4, 0.8);
   }
   const scoreboard = roundedBox(4.8, 1.45, 0.18, 0x020617, 0, 4.35, -16.15, 0.96);
   scoreboard.castShadow = false;
