@@ -2014,8 +2014,9 @@ function updateTimedMatchTimer(timerEl) {
   const enabled = Boolean(state?.inWager && state.matchStartedAt);
   timerEl.hidden = !enabled;
   if (!enabled) return;
-  const remaining = new Date(state.matchStartedAt).getTime() + (active?.timeoutMs || MATCH_TIMEOUT_MS) - Date.now();
-  timerEl.textContent = remaining > 0 ? `Time ${formatMatchClock(remaining)}` : 'Time expired';
+  const timeoutStartedAt = currentGameId === 'velocity-run' ? (state.lastScoreAt || state.matchStartedAt) : state.matchStartedAt;
+  const remaining = new Date(timeoutStartedAt).getTime() + (active?.timeoutMs || MATCH_TIMEOUT_MS) - Date.now();
+  timerEl.textContent = remaining > 0 ? `${currentGameId === 'velocity-run' ? 'Idle' : 'Time'} ${formatMatchClock(remaining)}` : 'Time expired';
   timerEl.classList.toggle('play-timer-expired', remaining <= 30000);
   if (remaining <= 0) void submitTimedOutMatch(undefined, null, currentGameId !== 'rainline');
 }
@@ -4238,8 +4239,8 @@ function mountVelocityRun() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
   const gameUrl = velocityRunState?.inWager && velocityRunState.matchId
-    ? `games/velocity-run/railrunner/index.html?arcade=1&v=8&district=neon&seed=${encodeURIComponent(velocityRunState.matchId)}`
-    : `games/velocity-run/railrunner/index.html?arcade=1&v=8&district=neon&seed=${encodeURIComponent(practiceSeed)}`;
+    ? `games/velocity-run/railrunner/index.html?arcade=1&v=9&district=neon&seed=${encodeURIComponent(velocityRunState.matchId)}`
+    : `games/velocity-run/railrunner/index.html?arcade=1&v=9&district=neon&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
@@ -4285,12 +4286,13 @@ function mountVelocityRun() {
     if (!iframe || event.source !== iframe.contentWindow || !event.data) return;
     if (velocityRunState?.inWager && event.data.seed && event.data.seed !== String(velocityRunState.matchId)) return;
     if (event.data.type === 'velocity-run-started') {
-      if (velocityRunState?.inWager) velocityRunState.matchStartedAt = new Date().toISOString();
+      if (velocityRunState?.inWager) { velocityRunState.matchStartedAt = new Date().toISOString(); velocityRunState.lastScoreAt = Date.now(); }
     } else if (event.data.type === 'velocity-run-progress') {
       const score = Number(event.data.score);
       if (Number.isSafeInteger(score) && score >= 0 && score <= 5000000) {
         const scoreEl = document.getElementById("velocity-run-score");
         if (scoreEl) scoreEl.textContent = String(score);
+        if (velocityRunState && score !== velocityRunState.latestScore) velocityRunState.lastScoreAt = Date.now();
         void handleVelocityRunProgress(score);
       }
     } else if (event.data.type === 'velocity-run-gameover') {
@@ -4298,7 +4300,7 @@ function mountVelocityRun() {
       if (!Number.isSafeInteger(score) || score < 0 || score > 5000000) return;
       const scoreEl = document.getElementById("velocity-run-score");
       if (scoreEl) scoreEl.textContent = String(score);
-      if (velocityRunState) velocityRunState.latestScore = score;
+      if (velocityRunState) { velocityRunState.latestScore = score; velocityRunState.lastScoreAt = Date.now(); }
       document.getElementById('play-toolbar')?.remove();
       if (velocityRunState?.inWager) velocityRunFinalSubmit = submitTimedOutMatch('Time expired. Your final Velocity Run score was submitted.', score, false);
     } else if (event.data.type === 'velocity-run-continue') {
@@ -4362,13 +4364,13 @@ async function handleVelocityRunWagerClick() {
     lastWagerAtByGame["velocity-run"] = now;
     velocityRunState = velocityRunState || {};
     Object.assign(velocityRunState, {
-      inWager: true, matchId: match.id, playerSlot: slot, gameOverReported: false, latestScore: 0, cashEntry,
+      inWager: true, matchId: match.id, playerSlot: slot, gameOverReported: false, latestScore: 0, lastScoreAt: Date.now(), cashEntry,
       matchStartedAt: matchPlayerStartedAt(match, slot) || new Date().toISOString(),
       provablyFairId: match.provablyFairId || null, serverSeedHash: match.serverSeedHash || null, serverSeed: match.serverSeed || null,
     });
     await loadCurrentUser();
     const iframe = document.getElementById("velocity-run-iframe");
-    if (iframe) iframe.src = `games/velocity-run/railrunner/index.html?arcade=1&v=8&district=neon&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) iframe.src = `games/velocity-run/railrunner/index.html?arcade=1&v=9&district=neon&seed=${encodeURIComponent(match.id)}`;
     const scoreEl = document.getElementById("velocity-run-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("velocity-run-wager-result");

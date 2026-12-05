@@ -282,7 +282,9 @@ test('Velocity Run uses a seeded endless paid flow and Continue handoff', () => 
   assert.match(source, /submitMatchScore\(velocityRunState\.matchId, velocityRunState\.playerSlot, score, false\)/);
   assert.match(velocityRunSource, /hashSeed\(params\.get\('seed'\)\)/);
   assert.match(velocityRunCoreSource, /one seed - one world/);
-  assert.match(velocityRunSource, /run\.t >= 300/);
+  assert.match(source, /state\.lastScoreAt \|\| state\.matchStartedAt/);
+  assert.match(source, /score !== velocityRunState\.latestScore/);
+  assert.match(source, /velocityRunState\.lastScoreAt = Date\.now\(\)/);
   assert.match(source, /velocity-run-started/);
   assert.match(source, /velocity-run-progress/);
   assert.match(source, /velocity-run-gameover/);
@@ -293,6 +295,8 @@ test('Velocity Run uses a seeded endless paid flow and Continue handoff', () => 
   assert.match(velocityRunSource, /velocity-run-progress/);
   assert.match(velocityRunSource, /arcade-score-request/);
   assert.match(velocityRunSource, /arcade-score-request/);
+  assert.match(velocityRunSource, /arcade-breakdown/);
+  assert.doesNotMatch(velocityRunSource, /run\.t >= 300/);
   assert.match(source, /finishVelocityRunAfterContinue/);
   assert.match(source, /Promise\.resolve\(velocityRunFinalSubmit\)/);
   assert.match(source, /createCashMatchForGame\("velocity-run", cashEntry\)/);

@@ -268,6 +268,9 @@
     if (ARCADE) {
       arcadeFinished = true;
       document.getElementById('arcade-continue').hidden = false;
+      const breakdown = document.getElementById('arcade-breakdown');
+      breakdown.hidden = false;
+      breakdown.innerHTML = `<div class="arcade-final"><span>Final score</span><b>${fmt(res.score)}</b></div><div><span>Distance</span><b>${fmt(res.distance)} m</b></div><div><span>Coins</span><b>${fmt(res.coins)} × 10 = ${fmt(res.coins * 10)}</b></div><div><span>Tricks</span><b>${fmt(res.stats.tricks)}</b></div><div><span>Near misses</span><b>${fmt(res.stats.near)}</b></div><div><span>Best combo</span><b>×${fmt(res.combo || 0)}</b></div><div><span>Powerups used</span><b>${fmt(res.stats.powers)}</b></div><div><span>Clean run</span><b>${fmt(res.stats.clean)} m</b></div><div><span>Run time</span><b>${Math.floor(res.time / 60)}:${String(Math.floor(res.time % 60)).padStart(2, '0')}</b></div>`;
       window.parent.postMessage({ type: 'velocity-run-gameover', score: res.score, seed: params.get('seed') || 'practice' }, '*');
     }
     if (rec.record) A.play('record');
@@ -320,7 +323,6 @@
     while (acc >= DT) { acc -= DT; simStep(); if (state !== 'playing' && !demo) { acc = 0; break; } }
     if (!demo && state === 'playing' && !ARCADE) { tutorialTick(dt); watchMissions(dt); }
     if (ARCADE && run && state === 'playing') {
-      if (run.t >= 300) { state = 'continue'; contT = 0; return; }
       if (performance.now() - arcadeLastProgress > 500) { arcadeLastProgress = performance.now(); window.parent.postMessage({ type: 'velocity-run-progress', score: run.score, seed: params.get('seed') || 'practice' }, '*'); }
     }
   }
