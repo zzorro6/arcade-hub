@@ -166,7 +166,7 @@ function buildScene() {
     new THREE.MeshPhysicalMaterial({ map: laneTexture(), roughness: 0.34, metalness: 0.02, clearcoat: 0.9, clearcoatRoughness: 0.18 }),
     0, -0.07, -10.5
   );
-  lane.receiveShadow = true;
+  lane.receiveShadow = false;
   laneGlow = mesh(new THREE.BoxGeometry(2.18, 0.015, 24), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.08 }), 0, 0.008, -10.5);
   const gutterMat = new THREE.MeshPhysicalMaterial({ color: 0x111827, roughness: 0.32, metalness: 0.4, clearcoat: 0.45 });
   mesh(new THREE.BoxGeometry(0.34, 0.13, 24), gutterMat, -1.25, -0.01, -10.5);
