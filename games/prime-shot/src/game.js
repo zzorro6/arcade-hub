@@ -63,7 +63,9 @@ for (let i = racks.length - 1; i > 0; i--) {
   [racks[i], racks[j]] = [racks[j], racks[i]];
 }
 
-let renderer, scene, camera, ball, hoopGroup, aimLine;
+let renderer, scene, camera, ball, hoopGroup, aimLine, ballTrail;
+const crowdFans = [];
+const trailPositions = [];
 let started = false, ended = false, dragging = false, ballLive = false;
 let dragStart = null, dragNow = null, dragStartedAt = 0, dragPower = 0, activePointerId = null, peakPull = 0;
 let score = 0, shotNumber = 0, streak = 0;
@@ -101,6 +103,23 @@ function makeTextSprite(text, color = '#ffffff') {
   return sprite;
 }
 
+function makeTextPlane(text, color = '#ffffff', width = 2, height = 0.7) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+  ctx.font = '900 76px Arial';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 18;
+  ctx.fillText(text, 256, 80);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true })
+  );
+  return mesh;
+}
+
 function buildScene() {
   setBoot('renderer');
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -108,6 +127,8 @@ function buildScene() {
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   $('app').appendChild(renderer.domElement);
   bindSurfaceInput(renderer.domElement);
 
@@ -125,10 +146,16 @@ function buildScene() {
   const glow = new THREE.PointLight(0x38bdf8, 30, 18);
   glow.position.set(0, 5, -8);
   scene.add(glow);
+  for (const side of [-1, 1]) {
+    const spot = new THREE.SpotLight(side < 0 ? 0x67e8f9 : 0xfbbf24, 260, 28, Math.PI / 5, 0.45, 1.4);
+    spot.position.set(side * 5.8, 8.5, -3);
+    spot.target.position.set(0, 0, -7.5);
+    scene.add(spot, spot.target);
+  }
 
   const court = new THREE.Mesh(
     new THREE.BoxGeometry(10.8, 0.18, 19),
-    new THREE.MeshStandardMaterial({ color: 0x18243d, roughness: 0.38, metalness: 0.12 })
+    new THREE.MeshPhysicalMaterial({ color: 0x18243d, roughness: 0.24, metalness: 0.08, clearcoat: 0.7, clearcoatRoughness: 0.28 })
   );
   court.position.set(0, -0.1, -5.5);
   court.receiveShadow = true;
@@ -146,6 +173,15 @@ function buildScene() {
   center.rotation.x = -Math.PI / 2;
   center.position.set(0, 0.055, -5.8);
   scene.add(center);
+  for (const x of [-5.15, 5.15]) {
+    const border = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 18.6), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+    border.position.set(x, 0.05, -5.5);
+    scene.add(border);
+  }
+  const logo = makeTextPlane('PS', '#f8fafc', 2.2, 0.75);
+  logo.rotation.x = -Math.PI / 2;
+  logo.position.set(0, 0.08, -5.8);
+  scene.add(logo);
 
   // Arena walls, LEDs, and crowd silhouettes.
   roundedBox(14, 0.25, 1, 0x0f172a, 0, 0.15, -16.4);
@@ -166,6 +202,9 @@ function buildScene() {
         );
         fan.position.set(x, y + 0.32, -12.9 + seat * 0.78);
         fan.castShadow = true;
+        fan.userData.baseY = fan.position.y;
+        fan.userData.phase = (seat * 0.71 + row * 1.9 + side) % Math.PI;
+        crowdFans.push(fan);
         scene.add(fan);
       }
     }
@@ -174,6 +213,14 @@ function buildScene() {
   const title = makeTextSprite('PRIME SHOT', '#fbbf24');
   title.position.set(0, 5.3, -15.8);
   scene.add(title);
+  const scoreboard = roundedBox(4.8, 1.45, 0.18, 0x020617, 0, 4.35, -16.15, 0.96);
+  scoreboard.castShadow = false;
+  const boardText = makeTextPlane('PRIME  SHOT', '#fbbf24', 4.2, 1);
+  boardText.position.set(0, 4.38, -16.04);
+  scene.add(boardText);
+  for (const x of [-4.9, 4.9]) {
+    roundedBox(0.22, 4.8, 0.16, x < 0 ? 0x38bdf8 : 0xf59e0b, x, 2.7, -16.1, 0.85);
+  }
 
   hoopGroup = new THREE.Group();
   const rim = new THREE.Mesh(
@@ -188,6 +235,18 @@ function buildScene() {
   );
   board.position.set(0, 0.45, -0.48);
   hoopGroup.add(board);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.95, 1.3, 0.05), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.55, roughness: 0.25 }));
+  frame.position.set(0, 0.45, -0.53);
+  hoopGroup.add(frame);
+  const netMaterial = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.75 });
+  const netPoints = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const b = ((i + 0.5) / 10) * Math.PI * 2;
+    netPoints.push(new THREE.Vector3(Math.cos(a) * RIM_RADIUS * 0.92, -0.02, Math.sin(a) * RIM_RADIUS * 0.92));
+    netPoints.push(new THREE.Vector3(Math.cos(b) * RIM_RADIUS * 0.48, -0.62, Math.sin(b) * RIM_RADIUS * 0.48));
+  }
+  hoopGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(netPoints), netMaterial));
   const square = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 4), new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide }));
   square.rotation.z = Math.PI / 4;
   square.position.set(0, 0.35, -0.43);
@@ -218,6 +277,11 @@ function buildScene() {
     new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 })
   );
   scene.add(aimLine);
+  ballTrail = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(Array.from({ length: 18 }, () => new THREE.Vector3())),
+    new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.55 })
+  );
+  scene.add(ballTrail);
 
   setBoot('scene');
   loader.hidden = true;
@@ -234,6 +298,8 @@ function resetShot() {
   ball.visible = true;
   velocity.set(0, 0, 0);
   ball.position.set(currentRack.playerX, 1.15, 1.1);
+  trailPositions.length = 0;
+  for (let i = 0; i < 18; i++) trailPositions.push(ball.position.clone());
   hoopGroup.position.set(currentRack.hoopX + currentRack.jitter, 3.05, currentRack.hoopZ);
   renderShotWindow();
   shotEl.textContent = `Shot ${shotNumber + 1}`;
@@ -401,6 +467,9 @@ function updateBall(dt) {
   ball.position.addScaledVector(velocity, dt);
   ball.rotation.x -= velocity.z * dt * 2.2;
   ball.rotation.z += velocity.x * dt * 2.2;
+  trailPositions.pop();
+  trailPositions.unshift(ball.position.clone());
+  ballTrail.geometry.setFromPoints(trailPositions);
 
   const hoop = hoopGroup.position;
   const dx = ball.position.x - hoop.x;
@@ -483,6 +552,9 @@ function tick(now) {
   if (dragging) {
     updateDragPower();
     updateAimLine();
+  }
+  for (const fan of crowdFans) {
+    fan.position.y = fan.userData.baseY + Math.sin(now * 0.004 + fan.userData.phase) * 0.025;
   }
   updateCamera(dt);
   renderer.render(scene, camera);
