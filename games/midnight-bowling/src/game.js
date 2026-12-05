@@ -51,21 +51,25 @@ const racks = new Map();
 function getRack(index) {
   if (!racks.has(index)) {
     const rng = rngFor(`${seed}:rack:${index}`);
-    racks.set(index, basePins.map(([x, z], pinIndex) => ({
+    const layout = basePins.map(([x, z], pinIndex) => ({
       index: pinIndex,
       x: x + (rng() - 0.5) * 0.045,
       z: PIN_Z - z + (rng() - 0.5) * 0.035,
-      chain: 0.22 + rng() * 0.62,
+      chain: 0.15 + rng() * 0.6,
       knocked: false,
       fall: 0,
       spin: (rng() - 0.5) * 2,
-    })));
+    }));
+    layout.startX = clamp((rng() - 0.5) * 1.45, -0.72, 0.72);
+    racks.set(index, layout);
   }
-  return racks.get(index).map((pin) => ({ ...pin, knocked: false, fall: 0, mesh: null }));
+  const layout = racks.get(index).map((pin) => ({ ...pin, knocked: false, fall: 0, mesh: null }));
+  layout.startX = racks.get(index).startX;
+  return layout;
 }
 
 let renderer, scene, camera, ball, ballHoles, laneGlow;
-let pins = [], rackIndex = 0, phase = 'menu';
+let pins = [], rackIndex = 0, rackStartX = 0, phase = 'menu';
 let started = false, ended = false, remaining = MATCH_SECONDS;
 let score = 0, streak = 0, strikeCount = 0, pinPoints = 0, strikeBonus = 0, pocketBonus = 0, streakBonus = 0, speedBonus = 0;
 let ballT = 0, ballSpeed = 0, activeThrow = null, resetTimer = 0, settleTimer = 0;
@@ -118,6 +122,7 @@ function pinMesh() {
 function buildRack() {
   for (const pin of pins) scene.remove(pin.mesh);
   pins = getRack(rackIndex);
+  rackStartX = pins.startX || 0;
   for (const pin of pins) {
     pin.mesh = pinMesh();
     pin.mesh.position.set(pin.x, 0, pin.z);
@@ -227,7 +232,7 @@ function showToast(text) {
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 950);
 }
 function resetBall() {
-  ball.position.set(0, BALL_RADIUS, -0.55);
+  ball.position.set(rackStartX, BALL_RADIUS, -0.55);
   ball.rotation.set(0, 0, 0);
   activeThrow = null;
   ballT = 0;
@@ -267,15 +272,15 @@ function endMatch() {
   window.parent.postMessage({ type: 'midnight-bowling-gameover', score, seed }, '*');
 }
 
-function trajectoryX(t, aim, curve) {
-  return aim * (1 - Math.exp(-t * 1.45)) + curve * 0.22 * t * t;
+function trajectoryX(t, aim, curve, startX = 0) {
+  return startX + aim * (1 - Math.exp(-t * 1.45)) + curve * 0.22 * t * t;
 }
-function xAtPinDeck(aim, curve, speed) {
-  return trajectoryX((Math.abs(PIN_Z) - 0.55) / speed, aim, curve);
+function xAtPinDeck(aim, curve, speed, startX = 0) {
+  return trajectoryX((Math.abs(PIN_Z) - 0.55) / speed, aim, curve, startX);
 }
 function resolveThrow() {
-  const { aim, curve, power, releaseMs } = activeThrow;
-  const deckX = xAtPinDeck(aim, curve, ballSpeed);
+  const { aim, curve, power, releaseMs, startX } = activeThrow;
+  const deckX = xAtPinDeck(aim, curve, ballSpeed, startX);
   const gutter = Math.abs(deckX) > 1.12;
   const centerQuality = gutter ? 0 : clamp(1 - Math.abs(deckX - 0.14) / 0.58, 0, 1);
   const powerQuality = clamp(1 - Math.abs(power - 0.78) / 0.5, 0, 1);
@@ -285,10 +290,10 @@ function resolveThrow() {
     for (let t = 0; t < 2.4; t += 0.025) {
       const z = -0.55 - ballSpeed * t;
       if (z < pin.z - 0.5 || z > pin.z + 0.5) continue;
-      minDistance = Math.min(minDistance, Math.hypot(trajectoryX(t, aim, curve) - pin.x, 0));
+      minDistance = Math.min(minDistance, Math.hypot(trajectoryX(t, aim, curve, startX) - pin.x, 0));
     }
     const direct = minDistance < 0.38;
-    const chain = !gutter && minDistance < 1.25 && centerQuality * 0.68 + powerQuality * 0.28 + pin.chain * 0.65 > 1.02;
+    const chain = !gutter && minDistance < 1.25 && centerQuality * 0.68 + powerQuality * 0.28 + pin.chain * 0.65 > 1.16;
     pin.knocked = !gutter && (direct || chain);
     if (pin.knocked) {
       knocked++;
@@ -319,7 +324,7 @@ function resolveThrow() {
 }
 function throwBall(power, aim, curve, releaseMs) {
   if (phase !== 'aim' || ended) return;
-  activeThrow = { power, aim, curve, releaseMs, resolved: false };
+  activeThrow = { power, aim, curve, releaseMs, startX: rackStartX, resolved: false };
   ballSpeed = 8.5 + power * 9.5;
   ballT = 0;
   phase = 'rolling';
@@ -432,7 +437,7 @@ function tick(now) {
     updateKeyboard(dt);
     if (phase === 'rolling' && activeThrow) {
       ballT += dt;
-      ball.position.x = trajectoryX(ballT, activeThrow.aim, activeThrow.curve);
+      ball.position.x = trajectoryX(ballT, activeThrow.aim, activeThrow.curve, activeThrow.startX);
       ball.position.z = -0.55 - ballSpeed * ballT;
       const gutter = Math.abs(ball.position.x) > 1.08;
       ball.position.y = gutter ? 0.06 : BALL_RADIUS;

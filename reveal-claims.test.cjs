@@ -248,6 +248,7 @@ test('Midnight Bowling uses a seeded 90-second paid flow and Continue handoff', 
   assert.match(midnightBowlingSource, /rngFor\(`\$\{seed\}:rack:\$\{index\}`\)/);
   assert.match(midnightBowlingSource, /basePins/);
   assert.match(midnightBowlingSource, /pin\.chain/);
+  assert.match(midnightBowlingSource, /layout\.startX = clamp\(\(rng\(\) - 0\.5\) \* 1\.45/);
   assert.match(source, /midnight-bowling-started/);
   assert.match(source, /midnight-bowling-progress/);
   assert.match(source, /midnight-bowling-gameover/);
