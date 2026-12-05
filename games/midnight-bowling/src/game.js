@@ -321,7 +321,7 @@ function resolveThrow() {
   streak = goodRack ? streak + 1 : 0;
   if (knocked === 10) strikeCount++;
   const streakGain = goodRack ? Math.min(150, Math.max(0, streak - 1) * 25) : 0;
-  const quickGain = knocked > 0 ? quick : 0;
+  const quickGain = knocked >= 6 ? quick : 0;
   const total = pinsGain + strikeGain + pocketGain + streakGain + quickGain;
   pinPoints += pinsGain;
   strikeBonus += strikeGain;
