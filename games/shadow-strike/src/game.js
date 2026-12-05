@@ -34,6 +34,7 @@ let aim = { x: 0, y: 1.7, px: 0, py: 0 }, dragging = false, dragStarted = 0, toa
 const aimNdc = new THREE.Vector2();
 const raycaster = new THREE.Raycaster();
 const actorCenter = new THREE.Vector3();
+const shotPoint = new THREE.Vector3();
 const beams = [];
 
 function contractSpec(index) {
@@ -83,6 +84,7 @@ function buildScene() {
   scene.fog = new THREE.FogExp2(0x020617, 0.045);
   camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 90);
   camera.position.set(0, 3.1, 5.5);
+  camera.lookAt(0, 1.35, -11);
   scene.add(new THREE.HemisphereLight(0xa5f3fc, 0x020617, 1.25));
   const key = new THREE.DirectionalLight(0x93c5fd, 1.8); key.position.set(-5, 8, 4); scene.add(key);
   const magenta = new THREE.PointLight(0xe879f9, 28, 25); magenta.position.set(-4, 3, -9); scene.add(magenta);
@@ -181,7 +183,8 @@ function fire() {
     const distance = Math.sqrt(raycaster.ray.distanceSqToPoint(actorCenter));
     if (distance < bestDist) { best = actor; bestDist = distance; }
   }
-  const beamGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 2.35, 3.4), new THREE.Vector3(aim.x, aim.y, -11.5)]);
+  shotPoint.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 17);
+  const beamGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 2.35, 3.4), shotPoint]);
   const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.9 }));
   scene.add(beam); beams.push({ mesh: beam, life: 0.28 }); pulseLight.position.set(aim.x, aim.y, -10); pulseLight.intensity = 22;
   const releaseMs = performance.now() - dragStarted;
@@ -209,9 +212,7 @@ function tick(now) {
   rain.rotation.z += dt * 0.015; rain.position.y -= dt * 1.8; if (rain.position.y < -1.5) rain.position.y = 1.5;
   for (let i = beams.length - 1; i >= 0; i--) { const beam = beams[i]; beam.life -= dt; beam.mesh.material.opacity = beam.life * 3; if (beam.life <= 0) { scene.remove(beam.mesh); beams.splice(i, 1); } }
   pulseLight.intensity *= Math.exp(-dt * 7);
-  camera.position.x += (aim.x * 0.18 - camera.position.x) * dt * 3;
-  camera.position.y += (3.0 + aim.y * 0.08 - camera.position.y) * dt * 2;
-  camera.lookAt(aim.x * 0.45, 1.35 + aim.y * 0.1, -11);
+  camera.lookAt(0, 1.35, -11);
   renderer.render(scene, camera); requestAnimationFrame(tick);
 }
 function bindInput() {
