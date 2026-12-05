@@ -364,14 +364,7 @@ h3 { margin: 8px 0 0; font-size: 17px; }
   .record, .hud-mult.x2 { animation: none; }
 }
 
-.arcade-continue {
-  position: fixed;
-  left: 50%;
-  bottom: max(22px, env(safe-area-inset-bottom));
-  z-index: 100;
-  transform: translateX(-50%);
-  min-width: min(300px, 78vw);
-}
+.arcade-continue { width: min(300px, 78vw); margin: 4px auto 0; touch-action: manipulation; }
 .arcade-mode #btn-pause,
 .arcade-mode #btn-board,
 .arcade-mode #scr-menu,

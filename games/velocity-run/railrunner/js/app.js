@@ -267,7 +267,9 @@
     show('over');
     if (ARCADE) {
       arcadeFinished = true;
-      document.getElementById('arcade-continue').hidden = false;
+      const continueBtn = document.getElementById('arcade-continue');
+      continueBtn.hidden = false;
+      continueBtn.disabled = false;
       const breakdown = document.getElementById('arcade-breakdown');
       const pointRows = [
         ['Distance', `${fmt(res.distance)} m`, res.distancePoints],
@@ -1159,7 +1161,15 @@
   show('menu');
   if (ARCADE) {
     document.body.classList.add('arcade-mode');
-    document.getElementById('arcade-continue').addEventListener('click', () => window.parent.postMessage({ type: 'velocity-run-continue', seed: params.get('seed') || 'practice' }, '*'));
+    const continueBtn = document.getElementById('arcade-continue');
+    const continueToHub = (event) => {
+      event.preventDefault();
+      if (continueBtn.disabled) return;
+      continueBtn.disabled = true;
+      window.parent.postMessage({ type: 'velocity-run-continue', seed: params.get('seed') || 'practice' }, '*');
+    };
+    continueBtn.addEventListener('pointerup', continueToHub);
+    continueBtn.addEventListener('click', continueToHub);
     const musicControl = document.getElementById('arcade-music');
     musicControl.hidden = false;
     musicControl.addEventListener('input', () => { save.settings.music = musicControl.value / 100; A.setVolumes(save.settings.music, save.settings.sfx); });
