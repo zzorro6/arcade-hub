@@ -355,24 +355,19 @@ function updateInput(dt) {
   const rx = right.x || keyRightX;
   const ry = right.y || keyRightY;
 
-  yaw += (-lx * 1.75 - rx * 0.58) * dt;
-  pitch += ((-ry * 0.95) - pitch) * Math.min(1, dt * 5.2);
+  yaw += (lx * 1.75 + rx * 0.28) * dt;
+  pitch += ((ry * 0.95) - pitch) * Math.min(1, dt * 5.2);
   roll += ((rx * 0.92) - roll) * Math.min(1, dt * 5.2);
   pitch = Math.max(-0.95, Math.min(0.95, pitch));
   roll = Math.max(-1.05, Math.min(1.05, roll));
 
-  const throttle = Math.max(0.15, Math.min(1.15, 0.48 - ly * 0.62));
-  const thrust = 4.4 + throttle * 8.5;
-  const forward = new THREE.Vector3(
-    Math.sin(yaw) * Math.cos(pitch),
-    Math.sin(pitch),
-    -Math.cos(yaw) * Math.cos(pitch)
-  );
-  const side = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
-  const desired = forward.multiplyScalar(thrust)
-    .addScaledVector(side, rx * 3.2)
-    .add(new THREE.Vector3(0, -ly * 3.1, 0));
-  velocity.lerp(desired, Math.min(1, dt * 4.8));
+  const throttle = Math.max(0, Math.min(1, (1 - ly) / 2));
+  const up = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
+  const acceleration = up.multiplyScalar(throttle * 24).add(new THREE.Vector3(0, -12, 0));
+  velocity.addScaledVector(acceleration, dt);
+  velocity.multiplyScalar(Math.exp(-dt * 1.05));
+  const maxSpeed = 23;
+  if (velocity.length() > maxSpeed) velocity.setLength(maxSpeed);
   displaySpeed = velocity.length();
 }
 function tick(now) {
