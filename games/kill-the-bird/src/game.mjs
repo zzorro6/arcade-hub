@@ -162,8 +162,8 @@ try {
     difficulty: 'normal',
     seed: hashSeed(seed),
     autoStart: false,
-    maxPixelRatio: 2,
-    adaptiveQuality: true,
+    maxPixelRatio: 1.5,
+    adaptiveQuality: false,
     musicVolume: 0.35,
     sfxVolume: 0.9,
   });

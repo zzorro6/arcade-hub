@@ -259,7 +259,8 @@ test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () 
   assert.match(killTheBirdSource, /hashSeed\(seed\)/);
   assert.match(killTheBirdSource, /duration: 90/);
   assert.match(killTheBirdSource, /autoStart: false/);
-  assert.match(killTheBirdSource, /adaptiveQuality: true/);
+  assert.match(killTheBirdSource, /maxPixelRatio: 1\.5/);
+  assert.match(killTheBirdSource, /adaptiveQuality: false/);
   assert.match(source, /kill-the-bird-started/);
   assert.match(source, /kill-the-bird-progress/);
   assert.match(source, /kill-the-bird-gameover/);
