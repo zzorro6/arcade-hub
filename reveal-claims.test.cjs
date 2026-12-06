@@ -299,6 +299,10 @@ test('Metro Rush uses a seeded endless paid flow and Continue handoff', () => {
   assert.match(velocityRunSource, /METRO_BOARD/);
   assert.match(velocityRunSource, /metro: ARCADE/);
   assert.match(velocityRunSource, /arcade-brand/);
+  assert.match(velocityRunSource, /arcade-start/);
+  assert.match(velocityRunSource, /Tap anywhere to start/);
+  assert.match(velocityRunSource, /Press any key to start/);
+  assert.match(velocityRunSource, /beginArcadeRun/);
   assert.match(velocityRunSource, /arcade-breakdown/);
   assert.match(velocityRunSource, /Jump bonuses/);
   assert.match(velocityRunSource, /Slide bonuses/);

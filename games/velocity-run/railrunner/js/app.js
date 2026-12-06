@@ -1177,7 +1177,24 @@
     musicControl.hidden = false;
     musicControl.addEventListener('input', () => { save.settings.music = musicControl.value / 100; A.setVolumes(save.settings.music, save.settings.sfx); });
     window.addEventListener('message', (event) => { if (event.source === window.parent && event.data?.type === 'arcade-score-request') window.parent.postMessage({ type: 'arcade-score-response', requestId: event.data.requestId, score: run ? run.score : 0 }, '*'); });
-    setTimeout(() => { if (!arcadeFinished) start(); }, 500);
+    const startGate = document.getElementById('arcade-start');
+    const touchStart = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+    document.getElementById('arcade-start-controls').innerHTML = touchStart
+      ? '<div><b>Swipe left / right</b><span>Change lanes</span></div><div><b>Swipe up</b><span>Jump barriers and pits</span></div><div><b>Swipe down</b><span>Slide under gates</span></div>'
+      : '<div><b>← / → or A / D</b><span>Change lanes</span></div><div><b>↑ or W</b><span>Jump barriers and pits</span></div><div><b>↓ or S</b><span>Slide under gates</span></div>';
+    document.getElementById('arcade-start-cta').textContent = touchStart ? 'Tap anywhere to start' : 'Press any key to start';
+    startGate.hidden = false;
+    let startArmed = true;
+    const beginArcadeRun = (event) => {
+      if (!startArmed || event.repeat) return;
+      event.preventDefault();
+      startArmed = false;
+      startGate.hidden = true;
+      window.removeEventListener('keydown', beginArcadeRun);
+      start();
+    };
+    startGate.addEventListener('pointerdown', beginArcadeRun);
+    window.addEventListener('keydown', beginArcadeRun);
     window.parent.postMessage({ type: 'velocity-run-ready' }, '*');
   }
   requestAnimationFrame((t) => { last = t; frame(t); });
