@@ -311,7 +311,9 @@ test('Metro Rush uses a seeded endless paid flow and Continue handoff', () => {
   assert.doesNotMatch(velocityRunSource, /arcade-music/);
   assert.doesNotMatch(velocityRunHtmlSource, /arcade-music/);
   assert.doesNotMatch(velocityRunCssSource, /arcade-audio/);
-  assert.match(source, /v=16/);
+  assert.match(source, /v=17/);
+  assert.match(velocityRunCssSource, /#scr-over \{ touch-action: none/);
+  assert.match(velocityRunCssSource, /#scr-over \.panel \{[^}]*overflow: hidden/);
   assert.match(velocityRunSource, /arcade-breakdown/);
   assert.match(velocityRunSource, /Jump bonuses/);
   assert.match(velocityRunSource, /Slide bonuses/);
