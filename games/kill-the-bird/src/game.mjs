@@ -52,7 +52,7 @@ function showToast(text) {
 
 function updateHud(state) {
   if (!boot.ready) {
-    $('loader-message').textContent = `Preparing the moor… ${Math.round((state.loadProgress || 0) * 100)}%`;
+    $('loader-message').textContent = `Loading hunting grounds… ${Math.round((state.loadProgress || 0) * 100)}%`;
   }
   const seconds = Math.max(0, Math.ceil(state.timeLeft));
   clockEl.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;

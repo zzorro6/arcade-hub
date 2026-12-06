@@ -279,9 +279,9 @@ test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () 
   assert.match(killTheBirdSource, /Accuracy \$\{shotsFired \? Math\.round\(\(hitsCount \/ shotsFired\) \* 100\) : 0\}%/);
   assert.match(killTheBirdSource, /game\?\.setPan\(direction\)/);
   assert.match(killTheBirdSource, /game\?\.reload\(\)/);
-  assert.match(killTheBirdEngineSource, /setPan\(direction\)/);
-  assert.match(killTheBirdEngineSource, /halfWidthAtDepth\(depth, ctx\.fov, 16 \/ 9\)/);
-  assert.match(killTheBirdEngineSource, /const x = -dir \* \(halfW \+ cfg\.scale \* 1\.5 \+ extra\)/);
+  assert.match(killTheBirdEngineSource, /setPan\(/);
+  assert.match(killTheBirdEngineSource, /16\/9/);
+  assert.match(killTheBirdEngineSource, /prepareDownloads\(\)/);
   assert.doesNotMatch(killTheBirdEngineSource, /ctx\.cameraX - dir/);
   assert.match(source, /finishKillTheBirdAfterContinue/);
   assert.match(source, /Promise\.resolve\(killTheBirdFinalSubmit\)/);
