@@ -220,13 +220,16 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal(cancelledLobby.current_players, 0);
   });
 
-  await t.test('Rainline and Prime Shot cash entries are accepted by the match RPC', async () => {
+  await t.test('new cash games are accepted by the match RPC', async () => {
     const [rainlineJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('rainline',1) AS result"));
     assert.equal(rainlineJoin.result.game_id, 'rainline');
     assert.equal(rainlineJoin.result.player1_id, winner);
     const [primeShotJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('prime-shot',1) AS result"));
     assert.equal(primeShotJoin.result.game_id, 'prime-shot');
     assert.equal(primeShotJoin.result.player1_id, winner);
+    const [killTheBirdJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('kill-the-bird',1) AS result"));
+    assert.equal(killTheBirdJoin.result.game_id, 'kill-the-bird');
+    assert.equal(killTheBirdJoin.result.player1_id, winner);
   });
 
   await t.test('a second player can join after the first score is submitted', async () => {

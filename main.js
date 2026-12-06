@@ -1614,6 +1614,13 @@ const gameCards = [
     mode: "1v1 skill",
     comingSoon: false,
   },
+  {
+    id: "kill-the-bird",
+    title: "Kill the Bird",
+    description: "90-second seeded 3D hunting duel. Tap birds across the moor, reload carefully, and hunt bonus targets on the identical flight order as your opponent.",
+    mode: "1v1 skill",
+    comingSoon: false,
+  },
 ];
 
 let hubPanel = 'games';
@@ -1682,6 +1689,7 @@ function renderHub() {
     "night-shift": { icon: "NIGHT", category: "action" },
     "pro-golf": { icon: "GOLF", category: "sports" },
     "prime-shot": { icon: "SHOT", category: "sports" },
+    "kill-the-bird": { icon: "HUNT", category: "action" },
     "rainline": { icon: "DRIFT", category: "sports" },
   };
 
@@ -1880,6 +1888,10 @@ let primeShotState = null;
 let primeShotMessageHandler = null;
 let primeShotFinalSubmit = null;
 let primeShotContinuePending = false;
+let killTheBirdState = null;
+let killTheBirdMessageHandler = null;
+let killTheBirdFinalSubmit = null;
+let killTheBirdContinuePending = false;
 let midnightBowlingState = null;
 let midnightBowlingMessageHandler = null;
 let midnightBowlingFinalSubmit = null;
@@ -1902,6 +1914,7 @@ let rainlineContinuePending = false;
 let germsWagerMode = "cash"; // "coin" or "cash" (coin wagers hidden for now)
 const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "terminal", "ridgeline", "dockside", "crescent"];
 const PRIME_SHOT_MATCH_TIMEOUT_MS = 180000;
+const KILL_THE_BIRD_MATCH_TIMEOUT_MS = 180000;
 const MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS = 180000;
 const VELOCITY_RUN_MATCH_TIMEOUT_MS = 300000;
 
@@ -1954,6 +1967,7 @@ function formatMatchClock(ms) {
 function activeTimedMatch() {
   if (currentGameId === 'pro-golf') return { state: proGolfState, scoreId: 'pro-golf-score', resultId: 'pro-golf-wager-result', timeoutMs: MATCH_TIMEOUT_MS };
   if (currentGameId === 'prime-shot') return { state: primeShotState, scoreId: 'prime-shot-score', resultId: 'prime-shot-wager-result', timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS };
+  if (currentGameId === 'kill-the-bird') return { state: killTheBirdState, scoreId: 'kill-the-bird-score', resultId: 'kill-the-bird-wager-result', timeoutMs: KILL_THE_BIRD_MATCH_TIMEOUT_MS };
   if (currentGameId === 'midnight-bowling') return { state: midnightBowlingState, scoreId: 'midnight-bowling-score', resultId: 'midnight-bowling-wager-result', timeoutMs: MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS };
   if (currentGameId === 'velocity-run') return { state: velocityRunState, scoreId: 'velocity-run-score', resultId: 'velocity-run-wager-result', timeoutMs: VELOCITY_RUN_MATCH_TIMEOUT_MS };
   if (currentGameId === 'rainline') return { state: rainlineState, scoreId: 'rainline-score', resultId: 'rainline-wager-result', timeoutMs: RAINLINE_MATCH_TIMEOUT_MS };
@@ -2092,7 +2106,7 @@ function unlockGameArea() {
     exit.className = 'btn btn-secondary';
     exit.textContent = 'Forfeit / Exit';
     exit.onclick = async () => {
-      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'midnight-bowling': midnightBowlingState, 'rainline': rainlineState, 'velocity-run': velocityRunState, 'night-shift': nightShiftState };
+      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'kill-the-bird': killTheBirdState, 'midnight-bowling': midnightBowlingState, 'rainline': rainlineState, 'velocity-run': velocityRunState, 'night-shift': nightShiftState };
       const state = states[currentGameId];
       const confirmed = await showPlayConfirmation(state?.inWager
         ? {
@@ -2127,7 +2141,7 @@ function unlockGameArea() {
     shell?.append(toolbar);
     const warning = document.createElement('div');
     warning.id = 'play-warning';
-    warning.className = [proGolfState, primeShotState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
+    warning.className = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
     warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
     shell?.append(warning);
   }
@@ -2206,6 +2220,8 @@ function renderGameScreen() {
     mountProGolf();
   } else if (currentGameId === "prime-shot") {
     mountPrimeShot();
+  } else if (currentGameId === "kill-the-bird") {
+    mountKillTheBird();
   } else if (currentGameId === "midnight-bowling") {
     mountMidnightBowling();
   } else if (currentGameId === "velocity-run") {
@@ -2219,7 +2235,7 @@ function renderGameScreen() {
 
   // The game stays locked behind an overlay until the player picks Start
   // Tournament (any *-wager button) or Practice — no free preview play.
-  const inWager = [proGolfState, primeShotState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((s) => s?.inWager);
+  const inWager = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((s) => s?.inWager);
   if (!inWager) lockGameArea();
   else unlockGameArea();
   shell.addEventListener("click", async (e) => {
@@ -2227,7 +2243,7 @@ function renderGameScreen() {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const check = setInterval(() => {
       if (!document.body.contains(shell)) { clearInterval(check); return; }
-      const active = [proGolfState, primeShotState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager);
+      const active = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager);
       if (active) { clearInterval(check); unlockGameArea(); }
     }, 100);
     setTimeout(() => clearInterval(check), 30000);
@@ -4018,6 +4034,199 @@ async function handlePrimeShotProgress(score) {
   }
 }
 
+function finishKillTheBirdAfterContinue() {
+  if (killTheBirdContinuePending) return;
+  killTheBirdContinuePending = true;
+  const wasPaid = Boolean(killTheBirdState?.matchId);
+  void Promise.resolve(killTheBirdFinalSubmit).finally(() => {
+    exitGameFullscreen();
+    stopAllGames();
+    currentView = 'hub';
+    currentGameId = null;
+    if (wasPaid) hubPanel = 'results';
+    render();
+    killTheBirdFinalSubmit = null;
+    killTheBirdContinuePending = false;
+  });
+}
+
+function mountKillTheBird() {
+  const root = document.getElementById("game-root");
+  const practiceSeed = crypto.randomUUID();
+  const gameUrl = killTheBirdState?.inWager && killTheBirdState.matchId
+    ? `games/kill-the-bird/index.html?arcade=1&v=1&seed=${encodeURIComponent(killTheBirdState.matchId)}`
+    : `games/kill-the-bird/index.html?arcade=1&v=1&seed=${encodeURIComponent(practiceSeed)}`;
+  root.innerHTML = `
+    <div class="germs-layout">
+      <div class="germs-top">
+        <div class="small-text">Score this run</div>
+        <div class="chicken-score" id="kill-the-bird-score">0</div>
+        <button class="btn btn-secondary" id="kill-the-bird-wager">Start Match</button>
+        <div id="kill-the-bird-cash-controls">
+          <div class="bet-controls">
+            <button class="bet-btn" id="kill-the-bird-cash-down">-</button>
+            <span class="bet-label" id="kill-the-bird-cash-label">Entry: $1.00</span>
+            <button class="bet-btn" id="kill-the-bird-cash-up">+</button>
+          </div>
+          <div class="small-text" id="kill-the-bird-cash-payout" style="margin-top:0.15rem; min-height:1em;">Win: $1.70</div>
+        </div>
+      </div>
+      <div class="card" data-leaderboard-card="true" style="margin-top:0.5rem; margin-bottom:0.75rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Kill the Bird</h3>
+          <button id="kill-the-bird-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
+        </div>
+        <div id="kill-the-bird-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
+      </div>
+      <div class="pro-golf-frame-wrap kill-the-bird-frame-wrap">
+        <iframe id="kill-the-bird-iframe" title="Kill the Bird" src="${gameUrl}" allow="autoplay"></iframe>
+      </div>
+      <div class="small-text" style="margin-top:0.5rem;">Hunt birds across the moor for 90 seconds. Tap targets to shoot; far birds and bonus targets are worth more.</div>
+      <div class="small-text" id="kill-the-bird-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
+      <div id="kill-the-bird-provably-fair" style="margin-top:0.5rem;display:none;"></div>
+    </div>`;
+
+  document.getElementById("kill-the-bird-wager")?.addEventListener("click", handleKillTheBirdWagerClick);
+  document.getElementById("kill-the-bird-cash-down")?.addEventListener("click", () => decreaseCashEntry());
+  document.getElementById("kill-the-bird-cash-up")?.addEventListener("click", () => increaseCashEntry());
+  updateKillTheBirdCashUI();
+  loadLeaderboardForGame("kill-the-bird", "kill-the-bird-leaderboard");
+  document.getElementById("kill-the-bird-leaderboard-refresh")?.addEventListener("click", () => {
+    loadLeaderboardForGame("kill-the-bird", "kill-the-bird-leaderboard");
+  });
+
+  if (killTheBirdMessageHandler) window.removeEventListener("message", killTheBirdMessageHandler);
+  killTheBirdMessageHandler = async (event) => {
+    const iframe = document.getElementById("kill-the-bird-iframe");
+    if (!iframe || event.source !== iframe.contentWindow || !event.data) return;
+    if (killTheBirdState?.inWager && event.data.seed && event.data.seed !== String(killTheBirdState.matchId)) return;
+    if (event.data.type === 'kill-the-bird-started') {
+      if (killTheBirdState?.inWager) killTheBirdState.matchStartedAt = new Date().toISOString();
+    } else if (event.data.type === 'kill-the-bird-progress') {
+      const score = Number(event.data.score);
+      if (Number.isSafeInteger(score) && score >= 0 && score <= 10000) {
+        const scoreEl = document.getElementById("kill-the-bird-score");
+        if (scoreEl) scoreEl.textContent = String(score);
+        void handleKillTheBirdProgress(score);
+      }
+    } else if (event.data.type === 'kill-the-bird-gameover') {
+      const score = Number(event.data.score);
+      if (!Number.isSafeInteger(score) || score < 0 || score > 10000) return;
+      const scoreEl = document.getElementById("kill-the-bird-score");
+      if (scoreEl) scoreEl.textContent = String(score);
+      if (killTheBirdState) killTheBirdState.latestScore = score;
+      document.getElementById('play-toolbar')?.remove();
+      if (killTheBirdState?.inWager) {
+        killTheBirdFinalSubmit = submitTimedOutMatch('Time expired. Your final Kill the Bird score was submitted.', score, false);
+      }
+    } else if (event.data.type === 'kill-the-bird-continue') {
+      finishKillTheBirdAfterContinue();
+    }
+  };
+  window.addEventListener("message", killTheBirdMessageHandler);
+
+  if (killTheBirdState?.inWager) {
+    document.getElementById("kill-the-bird-wager")?.style.setProperty('display', 'none');
+    document.getElementById("kill-the-bird-cash-controls")?.style.setProperty('display', 'none');
+    const pfEl = document.getElementById("kill-the-bird-provably-fair");
+    if (pfEl && killTheBirdState.serverSeedHash) {
+      pfEl.style.display = "block";
+      pfEl.innerHTML = renderProvablyFairBadge(killTheBirdState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(killTheBirdState.serverSeedHash, killTheBirdState.serverSeed, killTheBirdState.matchId);
+    }
+  }
+}
+
+function updateKillTheBirdCashUI() {
+  const entry = getCurrentCashEntry();
+  const payout = entry * 2 * 0.85;
+  const cashLabel = document.getElementById("kill-the-bird-cash-label");
+  const cashPayout = document.getElementById("kill-the-bird-cash-payout");
+  if (cashLabel) cashLabel.textContent = `Entry: $${entry.toFixed(2)}`;
+  if (cashPayout) cashPayout.textContent = `Win: $${payout.toFixed(2)}`;
+  const cashUp = document.getElementById("kill-the-bird-cash-up");
+  const cashDown = document.getElementById("kill-the-bird-cash-down");
+  if (cashUp) cashUp.disabled = currentCashEntryIndex >= CASH_ENTRY_AMOUNTS.length - 1;
+  if (cashDown) cashDown.disabled = currentCashEntryIndex <= 0;
+}
+
+async function handleKillTheBirdWagerClick() {
+  if (!supabaseClient || !currentUser) {
+    openAuthModal("login");
+    return;
+  }
+  const canPlay = await checkBanBeforeGame('kill_the_bird');
+  if (!canPlay) return;
+  const btn = document.getElementById("kill-the-bird-wager");
+  if (!btn) return;
+  const cashEntry = getCurrentCashEntry();
+  const now = Date.now();
+  const last = lastWagerAtByGame["kill-the-bird"] || 0;
+  if (now - last < WAGER_COOLDOWN_MS) {
+    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Kill the Bird tournament.`);
+    return;
+  }
+  if (killTheBirdState?.inWager) {
+    btn.style.display = "none";
+    alert("You already have an active tournament run. Finish it before starting another.");
+    return;
+  }
+  if ((currentUser.cash_balance ?? 0) < cashEntry) {
+    alert(`Not enough cash for a $${cashEntry.toFixed(2)} entry. Please deposit more.`);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.style.display = "none";
+  try {
+    const match = await createCashMatchForGame("kill-the-bird", cashEntry);
+    if (!match) throw new Error("Could not create cash match.");
+    const slot = match.player2_id === currentUser.id ? "player2" : "player1";
+    lastWagerAtByGame["kill-the-bird"] = now;
+    killTheBirdState = killTheBirdState || {};
+    Object.assign(killTheBirdState, {
+      inWager: true,
+      matchId: match.id,
+      playerSlot: slot,
+      gameOverReported: false,
+      latestScore: 0,
+      cashEntry,
+      matchStartedAt: matchPlayerStartedAt(match, slot) || new Date().toISOString(),
+      provablyFairId: match.provablyFairId || null,
+      serverSeedHash: match.serverSeedHash || null,
+      serverSeed: match.serverSeed || null,
+    });
+    await loadCurrentUser();
+    const iframe = document.getElementById("kill-the-bird-iframe");
+    if (iframe) iframe.src = `games/kill-the-bird/index.html?arcade=1&v=1&seed=${encodeURIComponent(match.id)}`;
+    const scoreEl = document.getElementById("kill-the-bird-score");
+    if (scoreEl) scoreEl.textContent = "0";
+    const resultEl = document.getElementById("kill-the-bird-wager-result");
+    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both players get the same seeded bird and bonus target order.`;
+    const pfEl = document.getElementById("kill-the-bird-provably-fair");
+    if (pfEl && killTheBirdState.serverSeedHash) {
+      pfEl.style.display = "block";
+      pfEl.innerHTML = renderProvablyFairBadge(killTheBirdState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(killTheBirdState.serverSeedHash, null, killTheBirdState.matchId);
+    }
+  } catch (err) {
+    console.error(err);
+    alert(err.message || "Failed to start wager match.");
+  } finally {
+    if (btn && !killTheBirdState?.inWager) btn.disabled = false;
+  }
+}
+
+async function handleKillTheBirdProgress(score) {
+  if (!supabaseClient || !currentUser || !killTheBirdState?.inWager || !killTheBirdState.matchId || !killTheBirdState.playerSlot) return;
+  killTheBirdState.latestScore = score;
+  try {
+    await submitMatchScore(killTheBirdState.matchId, killTheBirdState.playerSlot, score, false);
+  } catch (err) {
+    console.error("Failed to submit live score", err);
+  }
+}
+
 function finishMidnightBowlingAfterContinue() {
   if (midnightBowlingContinuePending) return;
   midnightBowlingContinuePending = true;
@@ -4787,6 +4996,14 @@ function stopAllGames() {
   primeShotFinalSubmit = null;
   primeShotContinuePending = false;
   primeShotState = null;
+
+  if (killTheBirdMessageHandler) {
+    window.removeEventListener("message", killTheBirdMessageHandler);
+    killTheBirdMessageHandler = null;
+  }
+  killTheBirdFinalSubmit = null;
+  killTheBirdContinuePending = false;
+  killTheBirdState = null;
 
   if (midnightBowlingMessageHandler) {
     window.removeEventListener("message", midnightBowlingMessageHandler);
