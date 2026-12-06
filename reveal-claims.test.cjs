@@ -274,6 +274,9 @@ test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () 
   assert.match(killTheBirdSource, /bindPan\(panLeft, -1\)/);
   assert.match(killTheBirdSource, /bindPan\(panRight, 1\)/);
   assert.match(killTheBirdSource, /touchReload\.addEventListener\('pointerdown'/);
+  assert.match(killTheBirdSource, /shotsFired\+\+/);
+  assert.match(killTheBirdSource, /hitsCount\+\+/);
+  assert.match(killTheBirdSource, /Accuracy \$\{shotsFired \? Math\.round\(\(hitsCount \/ shotsFired\) \* 100\) : 0\}%/);
   assert.match(killTheBirdSource, /game\?\.setPan\(direction\)/);
   assert.match(killTheBirdSource, /game\?\.reload\(\)/);
   assert.match(killTheBirdEngineSource, /setPan\(direction\)/);

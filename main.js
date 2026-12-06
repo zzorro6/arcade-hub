@@ -4054,8 +4054,8 @@ function mountKillTheBird() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
   const gameUrl = killTheBirdState?.inWager && killTheBirdState.matchId
-    ? `games/kill-the-bird/index.html?arcade=1&v=3&seed=${encodeURIComponent(killTheBirdState.matchId)}`
-    : `games/kill-the-bird/index.html?arcade=1&v=3&seed=${encodeURIComponent(practiceSeed)}`;
+    ? `games/kill-the-bird/index.html?arcade=1&v=4&seed=${encodeURIComponent(killTheBirdState.matchId)}`
+    : `games/kill-the-bird/index.html?arcade=1&v=4&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
@@ -4198,7 +4198,7 @@ async function handleKillTheBirdWagerClick() {
     });
     await loadCurrentUser();
     const iframe = document.getElementById("kill-the-bird-iframe");
-    if (iframe) iframe.src = `games/kill-the-bird/index.html?arcade=1&v=3&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) iframe.src = `games/kill-the-bird/index.html?arcade=1&v=4&seed=${encodeURIComponent(match.id)}`;
     const scoreEl = document.getElementById("kill-the-bird-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("kill-the-bird-wager-result");

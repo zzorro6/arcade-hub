@@ -35,6 +35,7 @@ function hashSeed(text) {
 }
 
 let game = null, latestScore = 0, lastProgressAt = 0, finished = false, continueSent = false, toastTimer = null;
+let shotsFired = 0, hitsCount = 0;
 const pointRows = { near: { hits: 0, points: 0 }, mid: { hits: 0, points: 0 }, far: { hits: 0, points: 0 } };
 const bonusRows = {};
 
@@ -57,6 +58,7 @@ function updateHud(state) {
   stateEl.textContent = state.state === 'playing' ? 'Live' : state.state;
   latestScore = state.score;
   scoreEl.textContent = String(state.score);
+  accuracyEl.textContent = `Accuracy ${shotsFired ? Math.round((hitsCount / shotsFired) * 100) : 0}%`;
   if (state.state === 'playing' && performance.now() - lastProgressAt > 350) {
     lastProgressAt = performance.now();
     post('kill-the-bird-progress', { score: state.score });
@@ -87,6 +89,8 @@ function renderResult(resultData) {
 }
 
 function resetBreakdown() {
+  shotsFired = 0;
+  hitsCount = 0;
   for (const row of Object.values(pointRows)) {
     row.hits = 0;
     row.points = 0;
@@ -178,8 +182,12 @@ try {
     post('kill-the-bird-started');
   });
   game.on('hud', updateHud);
-  game.on('shot', (event) => { if (!event.hit) showToast('MISS'); });
+  game.on('shot', (event) => {
+    shotsFired++;
+    if (!event.hit) showToast('MISS');
+  });
   game.on('hit', (event) => {
+    hitsCount++;
     recordHit(event);
     showToast(`+${event.points} ${event.target.toUpperCase()}`);
   });
