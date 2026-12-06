@@ -1187,7 +1187,8 @@
       startArmed = false;
       startGate.hidden = true;
       window.removeEventListener('keydown', beginArcadeRun);
-      A.unlock().finally(start);
+      A.unlock();
+      start();
     };
     startGate.addEventListener('pointerdown', beginArcadeRun);
     window.addEventListener('keydown', beginArcadeRun);
