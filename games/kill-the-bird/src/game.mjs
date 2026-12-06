@@ -16,6 +16,12 @@ const $ = (id) => document.getElementById(id);
 const app = $('app'), hud = $('hud'), loader = $('loader'), menu = $('menu'), result = $('result');
 const clockEl = $('clock'), scoreEl = $('score'), ammoEl = $('ammo'), stateEl = $('state-label');
 const reloadEl = $('reload-label'), accuracyEl = $('accuracy'), toastEl = $('toast'), hintEl = $('hint');
+const panLeft = $('pan-left'), panRight = $('pan-right'), touchReload = $('touch-reload');
+const coarsePointer = matchMedia('(pointer: coarse)').matches;
+const playHint = coarsePointer
+  ? 'Tap birds to shoot · hold ‹ › to scan · Reload button reloads'
+  : 'Tap birds to shoot · A/D or edge scan · R reloads';
+hintEl.textContent = playHint;
 
 function hashSeed(text) {
   let h = 1779033703 ^ text.length;
@@ -112,6 +118,33 @@ function sendContinue() {
   post('kill-the-bird-continue');
 }
 
+function bindPan(button, direction) {
+  const start = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    button.classList.add('active');
+    game?.setPan(direction);
+  };
+  const stop = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    button.classList.remove('active');
+    game?.setPan(0);
+  };
+  button.addEventListener('pointerdown', start);
+  button.addEventListener('pointerup', stop);
+  button.addEventListener('pointercancel', stop);
+  button.addEventListener('pointerleave', stop);
+}
+
+bindPan(panLeft, -1);
+bindPan(panRight, 1);
+touchReload.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  game?.reload();
+});
+
 try {
   setBoot('engine');
   game = createGame(app, {
@@ -141,7 +174,7 @@ try {
     menu.hidden = true;
     result.hidden = true;
     hud.hidden = false;
-    hintEl.textContent = 'Tap birds to shoot · R reloads · far birds are worth more';
+    hintEl.textContent = playHint;
     post('kill-the-bird-started');
   });
   game.on('hud', updateHud);

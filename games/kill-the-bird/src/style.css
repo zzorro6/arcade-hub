@@ -25,6 +25,12 @@ body { background: #07120d; }
 #toast { position: absolute; top: 32%; left: 50%; transform: translateX(-50%); color: #fde68a; font-family: Orbitron, sans-serif; font-size: clamp(20px, 5.4vw, 38px); font-weight: 900; letter-spacing: .03em; text-align: center; text-shadow: 0 4px 20px #000, 0 0 30px #f59e0b; opacity: 0; transition: opacity .18s, transform .18s; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(-12px); }
 #hint { position: absolute; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); left: 16px; color: #dcfce7; font-size: 12px; font-weight: 700; text-align: center; text-shadow: 0 2px 10px #000; }
+#touch-controls { display: none; position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(42px, calc(env(safe-area-inset-bottom) + 34px)); left: max(14px, env(safe-area-inset-left)); pointer-events: none; }
+.touch-btn { pointer-events: auto; min-width: 58px; min-height: 52px; padding: 0 16px; border: 1px solid #ffffff36; border-radius: 18px; background: linear-gradient(145deg, #173522ee, #07120de8); color: #fff; font-size: 25px; font-weight: 900; box-shadow: 0 12px 30px #0009, inset 0 1px #ffffff18; backdrop-filter: blur(14px); }
+.touch-btn.reload { position: absolute; right: 0; bottom: 0; min-width: 88px; color: #fde68a; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.touch-btn:active, .touch-btn.active { border-color: #86efac; background: linear-gradient(145deg, #166534ee, #052e16e8); transform: translateY(1px); }
+#pan-left { position: absolute; left: 0; bottom: 0; }
+#pan-right { position: absolute; left: 66px; bottom: 0; }
 
 #loader, #menu, #result { display: grid; place-items: center; padding: 18px; background: radial-gradient(circle at 50% 25%, #173522 0, #07120d 52%, #020617 100%); }
 #loader { z-index: 30; align-content: center; gap: 18px; }
@@ -53,6 +59,11 @@ button:active { transform: translateY(1px) scale(.99); }
 .score-row.final { margin-top: 7px; padding-top: 9px; border-top: 1px solid #ffffff22; color: #fbbf24; font-weight: 900; }
 
 [hidden] { display: none !important; }
+
+@media (pointer: coarse) {
+  #touch-controls { display: block; }
+  #hint { bottom: max(2px, env(safe-area-inset-bottom)); }
+}
 
 @media (max-width: 650px) {
   .top { min-width: 74px; padding: 8px 10px; }

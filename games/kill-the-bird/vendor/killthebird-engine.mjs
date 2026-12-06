@@ -1462,10 +1462,10 @@ function planBirdSpawn(rng, ctx) {
   const depth = Math.abs(z);
   const elevation = range(rng, cfg.elevMin, cfg.elevMax) * deg;
   const y = ctx.cameraY + depth * Math.tan(elevation);
-  const halfW = halfWidthAtDepth(depth, ctx.fov, ctx.aspect);
+  const halfW = halfWidthAtDepth(depth, ctx.fov, 16 / 9);
   const dir = rng() < 0.5 ? 1 : -1;
   const extra = rng() < 0.25 ? range(rng, 0, halfW * 1.5) : 0;
-  const x = ctx.cameraX - dir * (halfW + cfg.scale * 1.5 + extra);
+  const x = -dir * (halfW + cfg.scale * 1.5 + extra);
   const speed = depth * cfg.angularSpeed * range(rng, 0.8, 1.25) * ctx.speedMultiplier;
   return {
     layer,
@@ -3621,6 +3621,9 @@ var Game = class {
   }
   toggleFullscreen() {
     this.setFullscreen(!isFullscreen(this.container));
+  }
+  setPan(direction) {
+    this.input.keyDirection = Math.max(-1, Math.min(1, Math.sign(direction || 0)));
   }
   destroy() {
     if (this.destroyed) return;
