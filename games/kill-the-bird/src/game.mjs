@@ -29,6 +29,8 @@ function hashSeed(text) {
 }
 
 let game = null, latestScore = 0, lastProgressAt = 0, finished = false, continueSent = false, toastTimer = null;
+const pointRows = { near: { hits: 0, points: 0 }, mid: { hits: 0, points: 0 }, far: { hits: 0, points: 0 } };
+const bonusRows = {};
 
 function post(type, payload = {}) {
   window.parent.postMessage({ type, seed, ...payload }, '*');
@@ -57,17 +59,46 @@ function updateHud(state) {
 
 function renderResult(resultData) {
   const accuracy = Math.round((resultData.accuracy || 0) * 100);
-  const birdHits = (resultData.hitsByLayer?.near || 0) + (resultData.hitsByLayer?.mid || 0) + (resultData.hitsByLayer?.far || 0);
+  const rows = [
+    ['Near birds', `${pointRows.near.hits} hits`, `+${pointRows.near.points}`],
+    ['Mid birds', `${pointRows.mid.hits} hits`, `+${pointRows.mid.points}`],
+    ['Far birds', `${pointRows.far.hits} hits`, `+${pointRows.far.points}`],
+  ];
+  for (const [target, row] of Object.entries(bonusRows)) {
+    const label = target === 'peekaboo' ? 'Hidden bird' : target[0].toUpperCase() + target.slice(1);
+    rows.push([`${label} bonus`, `${row.hits} hits`, `+${row.points}`]);
+  }
+  if (!Object.keys(bonusRows).length) rows.push(['Bonus targets', '0 hits', '+0']);
+  const earned = rows.reduce((sum, row) => sum + Number(row[2].slice(1)), 0);
   $('final-score').textContent = String(resultData.score);
   $('breakdown').innerHTML = `
-    <div class="score-row"><span>Near bird hits</span><b>${resultData.hitsByLayer?.near || 0}</b></div>
-    <div class="score-row"><span>Mid bird hits</span><b>${resultData.hitsByLayer?.mid || 0}</b></div>
-    <div class="score-row"><span>Far bird hits</span><b>${resultData.hitsByLayer?.far || 0}</b></div>
-    <div class="score-row"><span>Bonus target hits</span><b>${resultData.hitsByLayer?.bonus || 0}</b></div>
-    <div class="score-row"><span>Total bird hits</span><b>${birdHits}</b></div>
+    <div class="stats-title">How you scored</div>
+    ${rows.map(([label, hits, points]) => `<div class="score-row"><span>${label} <small>${hits}</small></span><b>${points}</b></div>`).join('')}
+    <div class="stats-title">Run stats</div>
     <div class="score-row"><span>Shots fired</span><b>${resultData.shots}</b></div>
     <div class="score-row"><span>Accuracy</span><b>${accuracy}%</b></div>
-    <div class="score-row final"><span>Total score</span><b>${resultData.score}</b></div>`;
+    <div class="score-row final"><span>Total score</span><b>${earned}</b></div>`;
+}
+
+function resetBreakdown() {
+  for (const row of Object.values(pointRows)) {
+    row.hits = 0;
+    row.points = 0;
+  }
+  for (const key of Object.keys(bonusRows)) delete bonusRows[key];
+}
+
+function recordHit(event) {
+  if (pointRows[event.layer]) {
+    pointRows[event.layer].hits++;
+    pointRows[event.layer].points += event.points;
+    return;
+  }
+  if (event.layer === 'bonus') {
+    bonusRows[event.target] = bonusRows[event.target] || { hits: 0, points: 0 };
+    bonusRows[event.target].hits++;
+    bonusRows[event.target].points += event.points;
+  }
 }
 
 function startMatch() {
@@ -106,6 +137,7 @@ try {
     }
   });
   game.on('start', () => {
+    resetBreakdown();
     menu.hidden = true;
     result.hidden = true;
     hud.hidden = false;
@@ -114,7 +146,10 @@ try {
   });
   game.on('hud', updateHud);
   game.on('shot', (event) => { if (!event.hit) showToast('MISS'); });
-  game.on('hit', (event) => showToast(`+${event.points} ${event.target.toUpperCase()}`));
+  game.on('hit', (event) => {
+    recordHit(event);
+    showToast(`+${event.points} ${event.target.toUpperCase()}`);
+  });
   game.on('reload', () => showToast('RELOADED'));
   game.on('end', (resultData) => {
     finished = true;

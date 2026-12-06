@@ -47,6 +47,9 @@ button:active { transform: translateY(1px) scale(.99); }
 #breakdown { display: grid; gap: 7px; margin: 0 0 22px; text-align: left; }
 .score-row { display: flex; justify-content: space-between; gap: 16px; color: #d1d5db; font-size: 14px; }
 .score-row b { color: #fff; }
+.score-row small { color: #a7f3d0; font-size: 11px; }
+.stats-title { margin-top: 8px; color: #86efac; font-size: 10px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase; }
+.stats-title:first-child { margin-top: 0; }
 .score-row.final { margin-top: 7px; padding-top: 9px; border-top: 1px solid #ffffff22; color: #fbbf24; font-weight: 900; }
 
 [hidden] { display: none !important; }

@@ -266,7 +266,10 @@ test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () 
   assert.match(killTheBirdSource, /kill-the-bird-ready/);
   assert.match(killTheBirdSource, /__killTheBirdBoot/);
   assert.match(killTheBirdSource, /arcade-score-request/);
-  assert.match(killTheBirdSource, /Near bird hits/);
+  assert.match(killTheBirdSource, /Near birds/);
+  assert.match(killTheBirdSource, /How you scored/);
+  assert.match(killTheBirdSource, /pointRows\.near\.points/);
+  assert.match(killTheBirdSource, /bonusRows\[event\.target\]\.points \+= event\.points/);
   assert.match(source, /finishKillTheBirdAfterContinue/);
   assert.match(source, /Promise\.resolve\(killTheBirdFinalSubmit\)/);
   assert.match(source, /createCashMatchForGame\("kill-the-bird", cashEntry\)/);
