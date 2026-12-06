@@ -66,7 +66,7 @@ for (let i = racks.length - 1; i > 0; i--) {
 let renderer, scene, camera, ball, hoopGroup, aimLine, ballTrail;
 const crowdFans = [];
 const trailPositions = [];
-let started = false, ended = false, dragging = false, ballLive = false;
+let started = false, ended = false, dragging = false, ballLive = false, shotReady = false;
 let dragStart = null, dragNow = null, dragStartedAt = 0, dragPower = 0, activePointerId = null, peakPull = 0;
 let score = 0, shotNumber = 0, streak = 0;
 let shotPoints = 0, swishBonus = 0, streakBonus = 0, speedBonus = 0, lastSpeedGain = 0;
@@ -325,6 +325,7 @@ function buildScene() {
 }
 
 function resetShot() {
+  shotReady = false;
   currentRack = racks[shotNumber % racks.length];
   shotTouched = { rim: false, board: false, ground: false };
   shotPlan = null;
@@ -341,6 +342,7 @@ function resetShot() {
   rackPointsEl.textContent = `${currentRack.points}`;
   updateCamera(0);
   aimLine.visible = false;
+  shotReady = true;
 }
 
 function shotWindow(rack = currentRack) {
@@ -456,6 +458,7 @@ function showToast(text) {
 function finishShot(made) {
   if (!ballLive) return;
   ballLive = false;
+  shotReady = false;
   shotNumber++;
   if (made) {
     streak++;
@@ -611,7 +614,7 @@ function inputType(event) {
 
 function onDown(event) {
   const type = inputType(event);
-  if (!started || ended || ballLive || dragging || (type === 'mouse' && event.button > 0)) return;
+  if (!started || ended || ballLive || !shotReady || dragging || (type === 'mouse' && event.button > 0)) return;
   event.preventDefault();
   dragging = true;
   activePointerId = type;

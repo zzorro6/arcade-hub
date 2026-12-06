@@ -228,6 +228,10 @@ test('Prime Shot uses a seeded 90-second paid flow and Continue handoff', () => 
   assert.match(primeShotSource, /shotQuality/);
   assert.match(primeShotSource, /function shotWindow\(rack = currentRack\)/);
   assert.match(primeShotSource, /renderShotWindow\(\)/);
+  assert.match(primeShotSource, /shotReady = false/);
+  assert.match(primeShotSource, /shotReady = true/);
+  assert.match(primeShotSource, /!shotReady/);
+  assert.match(source, /prime-shot\/index\.html\?arcade=1&v=9/);
   assert.match(primeShotSource, /distanceT/);
   assert.match(primeShotSource, /difficultyT/);
   assert.match(primeShotSource, /speedBonus/);
