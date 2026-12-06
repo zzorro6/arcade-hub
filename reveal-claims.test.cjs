@@ -196,7 +196,7 @@ test('Rainline uses seed-selected maps, live scores, and the shared timed submis
   assert.match(source, /rainline-ready/);
   assert.match(source, /rainline-boot/);
   assert.match(source, /__rainlineBoot/);
-  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','kill-the-bird','midnight-bowling','velocity-run','neon-drone','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','velocity-run','neon-drone','rainline'/);
   const gameCardsSource = source.match(/const gameCards = \[[\s\S]*?\n\];/)?.[0] || '';
   for (const removedId of ['flappy-race', 'speed-dash', 'avoid-germs', 'geometry-rush', 'color-rush', 'speed-minesweeper', 'neon-drone', 'night-shift']) {
     assert.equal(gameCardsSource.includes(`id: "${removedId}"`), false);
@@ -243,7 +243,7 @@ test('Prime Shot uses a seeded 90-second paid flow and Continue handoff', () => 
   assert.match(source, /'prime-shot': primeShotState/);
   assert.match(source, /currentGameId === 'prime-shot'/);
   assert.match(source, /timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS/);
-  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','kill-the-bird','midnight-bowling','velocity-run','neon-drone','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','velocity-run','neon-drone','rainline'/);
 });
 
 test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () => {
@@ -276,6 +276,7 @@ test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () 
   assert.match(source, /timeoutMs: KILL_THE_BIRD_MATCH_TIMEOUT_MS/);
   assert.match(adminSource, /'kill-the-bird': 'Kill the Bird'/);
   assert.match(moneySql, /'prime-shot','kill-the-bird','midnight-bowling'/);
+  assert.equal((moneySql.match(/'kill-the-bird'/g) || []).length, 1);
 });
 
 test('Midnight Bowling uses a seeded 90-second paid flow and Continue handoff', () => {
@@ -308,7 +309,7 @@ test('Midnight Bowling uses a seeded 90-second paid flow and Continue handoff', 
   assert.match(source, /'midnight-bowling': midnightBowlingState/);
   assert.match(source, /currentGameId === 'midnight-bowling'/);
   assert.match(source, /timeoutMs: MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS/);
-  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','kill-the-bird','midnight-bowling','velocity-run','neon-drone','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','velocity-run','neon-drone','rainline'/);
 });
 
 test('Metro Rush uses a seeded endless paid flow and Continue handoff', () => {
@@ -366,7 +367,7 @@ test('Metro Rush uses a seeded endless paid flow and Continue handoff', () => {
   assert.match(source, /'velocity-run': velocityRunState/);
   assert.match(source, /currentGameId === 'velocity-run'/);
   assert.match(source, /timeoutMs: VELOCITY_RUN_MATCH_TIMEOUT_MS/);
-  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','kill-the-bird','midnight-bowling','velocity-run','neon-drone','rainline'/);
+  assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','velocity-run','neon-drone','rainline'/);
 });
 
 test('results watcher lets the existing resolver sweep ten-minute timeouts', async () => {
