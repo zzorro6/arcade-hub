@@ -13,6 +13,7 @@ const primeShotSource = fs.readFileSync(path.join(__dirname, 'games', 'prime-sho
 const killTheBirdSource = fs.readFileSync(path.join(__dirname, 'games', 'kill-the-bird', 'src', 'game.mjs'), 'utf8');
 const killTheBirdEngineSource = fs.readFileSync(path.join(__dirname, 'games', 'kill-the-bird', 'vendor', 'killthebird-engine.mjs'), 'utf8');
 const midnightBowlingSource = fs.readFileSync(path.join(__dirname, 'games', 'midnight-bowling', 'src', 'game.js'), 'utf8');
+const coreBreakerSource = fs.readFileSync(path.join(__dirname, 'games', 'core-breaker', 'src', 'game.js'), 'utf8');
 const velocityRunSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'js', 'app.js'), 'utf8');
 const velocityRunAudioSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'js', 'audio.js'), 'utf8');
 const velocityRunHtmlSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'index.html'), 'utf8');
@@ -327,6 +328,44 @@ test('Midnight Bowling uses a seeded 90-second paid flow and Continue handoff', 
   assert.match(source, /currentGameId === 'midnight-bowling'/);
   assert.match(source, /timeoutMs: MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS/);
   assert.match(moneySql, /'night-shift','pro-golf','prime-shot','midnight-bowling','velocity-run','neon-drone','rainline'/);
+});
+
+test('Core Breaker uses a seeded demolition paid flow and Continue handoff', () => {
+  assert.match(source, /id: "core-breaker"/);
+  assert.match(source, /title: "Core Breaker"/);
+  assert.match(source, /mountCoreBreaker\(\)/);
+  assert.match(source, /games\/core-breaker\/index\.html\?arcade=1/);
+  assert.match(source, /seed=\$\{encodeURIComponent\(coreBreakerState\.matchId\)\}/);
+  assert.match(source, /coreBreakerState\.latestScore = score/);
+  assert.match(source, /submitMatchScore\(coreBreakerState\.matchId, coreBreakerState\.playerSlot, score, false\)/);
+  assert.match(coreBreakerSource, /hashSeed\(`\$\{seed\}:core-breaker:v1`\)/);
+  assert.match(coreBreakerSource, /MATCH_SECONDS = 90/);
+  assert.match(coreBreakerSource, /MAX_SHOTS = 7/);
+  assert.match(coreBreakerSource, /raycaster\.intersectObjects/);
+  assert.match(coreBreakerSource, /destroyBlock\(block, false\)/);
+  assert.match(coreBreakerSource, /totals\.collapse \+= 25/);
+  assert.match(coreBreakerSource, /Blocks destroyed/);
+  assert.match(coreBreakerSource, /Energy cores/);
+  assert.match(coreBreakerSource, /Unused charge bonus/);
+  assert.match(coreBreakerSource, /How you scored/);
+  assert.match(coreBreakerSource, /core-breaker-ready/);
+  assert.match(coreBreakerSource, /__coreBreakerBoot/);
+  assert.match(coreBreakerSource, /arcade-score-request/);
+  assert.match(coreBreakerSource, /pointerup/);
+  assert.match(source, /core-breaker-started/);
+  assert.match(source, /core-breaker-progress/);
+  assert.match(source, /core-breaker-gameover/);
+  assert.match(source, /core-breaker-continue/);
+  assert.match(source, /finishCoreBreakerAfterContinue/);
+  assert.match(source, /Promise\.resolve\(coreBreakerFinalSubmit\)/);
+  assert.match(source, /createCashMatchForGame\("core-breaker", cashEntry\)/);
+  assert.match(source, /updateCoreBreakerCashUI\(\)/);
+  assert.match(source, /'core-breaker': coreBreakerState/);
+  assert.match(source, /currentGameId === 'core-breaker'/);
+  assert.match(source, /timeoutMs: CORE_BREAKER_MATCH_TIMEOUT_MS/);
+  assert.match(adminSource, /'core-breaker': 'Core Breaker'/);
+  assert.match(moneySql, /'midnight-bowling','core-breaker','velocity-run'/);
+  assert.equal((moneySql.match(/'core-breaker'/g) || []).length, 1);
 });
 
 test('Metro Rush uses a seeded endless paid flow and Continue handoff', () => {
