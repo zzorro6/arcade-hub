@@ -12,6 +12,9 @@ const moneySql = fs.readFileSync(path.join(__dirname, 'money-hardening.sql'), 'u
 const primeShotSource = fs.readFileSync(path.join(__dirname, 'games', 'prime-shot', 'src', 'game.js'), 'utf8');
 const midnightBowlingSource = fs.readFileSync(path.join(__dirname, 'games', 'midnight-bowling', 'src', 'game.js'), 'utf8');
 const velocityRunSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'js', 'app.js'), 'utf8');
+const velocityRunAudioSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'js', 'audio.js'), 'utf8');
+const velocityRunHtmlSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'index.html'), 'utf8');
+const velocityRunCssSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'css', 'style.css'), 'utf8');
 const velocityRunCoreSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'js', 'core.js'), 'utf8');
 const helper = source.slice(source.indexOf('async function requestMatchReveal('), source.indexOf('async function loadLeaderboardForGame('));
 const matchId = '10000000-0000-4000-8000-000000000001';
@@ -303,6 +306,12 @@ test('Metro Rush uses a seeded endless paid flow and Continue handoff', () => {
   assert.match(velocityRunSource, /Tap anywhere to start/);
   assert.match(velocityRunSource, /Press any key to start/);
   assert.match(velocityRunSource, /beginArcadeRun/);
+  assert.match(velocityRunSource, /A\.unlock\(\)\.finally\(start\)/);
+  assert.match(velocityRunAudioSource, /function unlock\(\)/);
+  assert.doesNotMatch(velocityRunSource, /arcade-music/);
+  assert.doesNotMatch(velocityRunHtmlSource, /arcade-music/);
+  assert.doesNotMatch(velocityRunCssSource, /arcade-audio/);
+  assert.match(source, /v=16/);
   assert.match(velocityRunSource, /arcade-breakdown/);
   assert.match(velocityRunSource, /Jump bonuses/);
   assert.match(velocityRunSource, /Slide bonuses/);

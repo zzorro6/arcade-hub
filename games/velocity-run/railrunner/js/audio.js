@@ -250,10 +250,15 @@
   }
 
   function suspend() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }
-  function resume() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
+  function resume() {
+    if (!ctx) return Promise.resolve(false);
+    if (ctx.state !== 'suspended') { if (musicOn) schedule(); return Promise.resolve(ctx.state === 'running'); }
+    return ctx.resume().then(() => { if (musicOn) schedule(); return true; }).catch(() => false);
+  }
+  function unlock() { return init() ? resume() : Promise.resolve(false); }
 
   root.RRAudio = {
-    init, play, music, jet, mood: setMood, setVolumes, suspend, resume, log,
+    init, unlock, play, music, jet, mood: setMood, setVolumes, suspend, resume, log,
     get ctx() { return ctx; },
     get musicOn() { return musicOn; },
     get jetOn() { return !!jetNode; },

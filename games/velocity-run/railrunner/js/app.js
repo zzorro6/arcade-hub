@@ -159,8 +159,7 @@
   // ---------- a run ----------
   // opts.daily - the daily challenge (its world and goal)
   function start(opts = {}) {
-    A.init();
-    A.resume();
+    A.unlock();
     demo = false;
     const daily = opts.daily ? M.dailyFor(TODAY) : null;
     const tutorial = !daily && !save.tutorialDone;
@@ -1066,12 +1065,12 @@
   $('o-shop').addEventListener('click', () => openSub('shop'));
   $('o-menu').addEventListener('click', toMenu);
   for (const id of ['sh-done', 'mi-done', 'ac-done', 'rc-done', 's-done', 'h-done']) $(id).addEventListener('click', back);
-  $('btn-pause').addEventListener('click', () => { A.init(); pause(); });
+  $('btn-pause').addEventListener('click', () => { A.unlock(); pause(); });
   $('btn-board').addEventListener('click', (e) => { e.preventDefault(); if (state === 'playing') playerAction('board'); });
 
   // ---------- keyboard ----------
   window.addEventListener('keydown', (e) => {
-    A.init();
+    A.unlock();
     if (capture) {
       e.preventDefault();
       e.stopPropagation();
@@ -1112,7 +1111,7 @@
   // ---------- swipes, taps and mouse drags ----------
   let touch = null;
   canvas.addEventListener('pointerdown', (e) => {
-    A.init();
+    A.unlock();
     if (state !== 'playing') return;
     touch = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), done: false };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events have no capture */ }
@@ -1173,9 +1172,6 @@
     continueBtn.addEventListener('pointerup', continueToHub);
     continueBtn.addEventListener('click', continueToHub);
     document.getElementById('arcade-brand').hidden = false;
-    const musicControl = document.getElementById('arcade-music');
-    musicControl.hidden = false;
-    musicControl.addEventListener('input', () => { save.settings.music = musicControl.value / 100; A.setVolumes(save.settings.music, save.settings.sfx); });
     window.addEventListener('message', (event) => { if (event.source === window.parent && event.data?.type === 'arcade-score-request') window.parent.postMessage({ type: 'arcade-score-response', requestId: event.data.requestId, score: run ? run.score : 0 }, '*'); });
     const startGate = document.getElementById('arcade-start');
     const touchStart = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
@@ -1191,7 +1187,7 @@
       startArmed = false;
       startGate.hidden = true;
       window.removeEventListener('keydown', beginArcadeRun);
-      start();
+      A.unlock().finally(start);
     };
     startGate.addEventListener('pointerdown', beginArcadeRun);
     window.addEventListener('keydown', beginArcadeRun);
