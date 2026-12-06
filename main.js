@@ -1621,13 +1621,6 @@ const gameCards = [
     mode: "1v1 skill",
     comingSoon: false,
   },
-  {
-    id: "core-breaker",
-    title: "Core Breaker",
-    description: "A seeded 3D demolition duel. Spend 7 energy charges on the same tower, target weak supports, and score collapses, cores, and off-arena launches.",
-    mode: "1v1 skill",
-    comingSoon: false,
-  },
 ];
 
 let hubPanel = 'games';
@@ -1903,10 +1896,6 @@ let midnightBowlingState = null;
 let midnightBowlingMessageHandler = null;
 let midnightBowlingFinalSubmit = null;
 let midnightBowlingContinuePending = false;
-let coreBreakerState = null;
-let coreBreakerMessageHandler = null;
-let coreBreakerFinalSubmit = null;
-let coreBreakerContinuePending = false;
 let velocityRunState = null;
 let velocityRunMessageHandler = null;
 let velocityRunFinalSubmit = null;
@@ -1927,7 +1916,6 @@ const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "termina
 const PRIME_SHOT_MATCH_TIMEOUT_MS = 180000;
 const KILL_THE_BIRD_MATCH_TIMEOUT_MS = 180000;
 const MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS = 180000;
-const CORE_BREAKER_MATCH_TIMEOUT_MS = 180000;
 const VELOCITY_RUN_MATCH_TIMEOUT_MS = 300000;
 
 function lockGameArea() {
@@ -1981,7 +1969,6 @@ function activeTimedMatch() {
   if (currentGameId === 'prime-shot') return { state: primeShotState, scoreId: 'prime-shot-score', resultId: 'prime-shot-wager-result', timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS };
   if (currentGameId === 'kill-the-bird') return { state: killTheBirdState, scoreId: 'kill-the-bird-score', resultId: 'kill-the-bird-wager-result', timeoutMs: KILL_THE_BIRD_MATCH_TIMEOUT_MS };
   if (currentGameId === 'midnight-bowling') return { state: midnightBowlingState, scoreId: 'midnight-bowling-score', resultId: 'midnight-bowling-wager-result', timeoutMs: MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS };
-  if (currentGameId === 'core-breaker') return { state: coreBreakerState, scoreId: 'core-breaker-score', resultId: 'core-breaker-wager-result', timeoutMs: CORE_BREAKER_MATCH_TIMEOUT_MS };
   if (currentGameId === 'velocity-run') return { state: velocityRunState, scoreId: 'velocity-run-score', resultId: 'velocity-run-wager-result', timeoutMs: VELOCITY_RUN_MATCH_TIMEOUT_MS };
   if (currentGameId === 'rainline') return { state: rainlineState, scoreId: 'rainline-score', resultId: 'rainline-wager-result', timeoutMs: RAINLINE_MATCH_TIMEOUT_MS };
   return null;
@@ -2119,7 +2106,7 @@ function unlockGameArea() {
     exit.className = 'btn btn-secondary';
     exit.textContent = 'Forfeit / Exit';
     exit.onclick = async () => {
-      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'kill-the-bird': killTheBirdState, 'midnight-bowling': midnightBowlingState, 'core-breaker': coreBreakerState, 'rainline': rainlineState, 'velocity-run': velocityRunState, 'night-shift': nightShiftState };
+      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'kill-the-bird': killTheBirdState, 'midnight-bowling': midnightBowlingState, 'rainline': rainlineState, 'velocity-run': velocityRunState, 'night-shift': nightShiftState };
       const state = states[currentGameId];
       const confirmed = await showPlayConfirmation(state?.inWager
         ? {
@@ -2154,7 +2141,7 @@ function unlockGameArea() {
     shell?.append(toolbar);
     const warning = document.createElement('div');
     warning.id = 'play-warning';
-    warning.className = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, coreBreakerState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
+    warning.className = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
     warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
     shell?.append(warning);
   }
@@ -2237,8 +2224,6 @@ function renderGameScreen() {
     mountKillTheBird();
   } else if (currentGameId === "midnight-bowling") {
     mountMidnightBowling();
-  } else if (currentGameId === "core-breaker") {
-    mountCoreBreaker();
   } else if (currentGameId === "velocity-run") {
     mountVelocityRun();
   } else if (currentGameId === "rainline") {
@@ -2250,7 +2235,7 @@ function renderGameScreen() {
 
   // The game stays locked behind an overlay until the player picks Start
   // Tournament (any *-wager button) or Practice — no free preview play.
-  const inWager = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, coreBreakerState, velocityRunState, rainlineState, nightShiftState].some((s) => s?.inWager);
+  const inWager = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((s) => s?.inWager);
   if (!inWager) lockGameArea();
   else unlockGameArea();
   shell.addEventListener("click", async (e) => {
@@ -2258,7 +2243,7 @@ function renderGameScreen() {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const check = setInterval(() => {
       if (!document.body.contains(shell)) { clearInterval(check); return; }
-      const active = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, coreBreakerState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager);
+      const active = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager);
       if (active) { clearInterval(check); unlockGameArea(); }
     }, 100);
     setTimeout(() => clearInterval(check), 30000);
@@ -4436,199 +4421,6 @@ async function handleMidnightBowlingProgress(score) {
   }
 }
 
-function finishCoreBreakerAfterContinue() {
-  if (coreBreakerContinuePending) return;
-  coreBreakerContinuePending = true;
-  const wasPaid = Boolean(coreBreakerState?.matchId);
-  void Promise.resolve(coreBreakerFinalSubmit).finally(() => {
-    exitGameFullscreen();
-    stopAllGames();
-    currentView = 'hub';
-    currentGameId = null;
-    if (wasPaid) hubPanel = 'results';
-    render();
-    coreBreakerFinalSubmit = null;
-    coreBreakerContinuePending = false;
-  });
-}
-
-function mountCoreBreaker() {
-  const root = document.getElementById("game-root");
-  const practiceSeed = crypto.randomUUID();
-  const gameUrl = coreBreakerState?.inWager && coreBreakerState.matchId
-    ? `games/core-breaker/index.html?arcade=1&v=1&seed=${encodeURIComponent(coreBreakerState.matchId)}`
-    : `games/core-breaker/index.html?arcade=1&v=1&seed=${encodeURIComponent(practiceSeed)}`;
-  root.innerHTML = `
-    <div class="germs-layout">
-      <div class="germs-top">
-        <div class="small-text">Score this run</div>
-        <div class="chicken-score" id="core-breaker-score">0</div>
-        <button class="btn btn-secondary" id="core-breaker-wager">Start Match</button>
-        <div id="core-breaker-cash-controls">
-          <div class="bet-controls">
-            <button class="bet-btn" id="core-breaker-cash-down">-</button>
-            <span class="bet-label" id="core-breaker-cash-label">Entry: $1.00</span>
-            <button class="bet-btn" id="core-breaker-cash-up">+</button>
-          </div>
-          <div class="small-text" id="core-breaker-cash-payout" style="margin-top:0.15rem; min-height:1em;">Win: $1.70</div>
-        </div>
-      </div>
-      <div class="card" data-leaderboard-card="true" style="margin-top:0.5rem; margin-bottom:0.75rem;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Core Breaker</h3>
-          <button id="core-breaker-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
-        </div>
-        <div id="core-breaker-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
-      </div>
-      <div class="pro-golf-frame-wrap core-breaker-frame-wrap">
-        <iframe id="core-breaker-iframe" title="Core Breaker" src="${gameUrl}" allow="autoplay"></iframe>
-      </div>
-      <div class="small-text" style="margin-top:0.5rem;">Spend 7 energy charges on the same seeded tower. Weak supports, chain collapses, glowing cores, and off-arena launches score more.</div>
-      <div class="small-text" id="core-breaker-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
-      <div id="core-breaker-provably-fair" style="margin-top:0.5rem;display:none;"></div>
-    </div>`;
-
-  document.getElementById("core-breaker-wager")?.addEventListener("click", handleCoreBreakerWagerClick);
-  document.getElementById("core-breaker-cash-down")?.addEventListener("click", () => decreaseCashEntry());
-  document.getElementById("core-breaker-cash-up")?.addEventListener("click", () => increaseCashEntry());
-  updateCoreBreakerCashUI();
-  loadLeaderboardForGame("core-breaker", "core-breaker-leaderboard");
-  document.getElementById("core-breaker-leaderboard-refresh")?.addEventListener("click", () => {
-    loadLeaderboardForGame("core-breaker", "core-breaker-leaderboard");
-  });
-
-  if (coreBreakerMessageHandler) window.removeEventListener("message", coreBreakerMessageHandler);
-  coreBreakerMessageHandler = async (event) => {
-    const iframe = document.getElementById("core-breaker-iframe");
-    if (!iframe || event.source !== iframe.contentWindow || !event.data) return;
-    if (coreBreakerState?.inWager && event.data.seed && event.data.seed !== String(coreBreakerState.matchId)) return;
-    if (event.data.type === 'core-breaker-started') {
-      if (coreBreakerState?.inWager) coreBreakerState.matchStartedAt = new Date().toISOString();
-    } else if (event.data.type === 'core-breaker-progress') {
-      const score = Number(event.data.score);
-      if (Number.isSafeInteger(score) && score >= 0 && score <= 50000) {
-        const scoreEl = document.getElementById("core-breaker-score");
-        if (scoreEl) scoreEl.textContent = String(score);
-        void handleCoreBreakerProgress(score);
-      }
-    } else if (event.data.type === 'core-breaker-gameover') {
-      const score = Number(event.data.score);
-      if (!Number.isSafeInteger(score) || score < 0 || score > 50000) return;
-      const scoreEl = document.getElementById("core-breaker-score");
-      if (scoreEl) scoreEl.textContent = String(score);
-      if (coreBreakerState) coreBreakerState.latestScore = score;
-      document.getElementById('play-toolbar')?.remove();
-      if (coreBreakerState?.inWager) {
-        coreBreakerFinalSubmit = submitTimedOutMatch('Run complete. Your final Core Breaker score was submitted.', score, false);
-      }
-    } else if (event.data.type === 'core-breaker-continue') {
-      finishCoreBreakerAfterContinue();
-    }
-  };
-  window.addEventListener("message", coreBreakerMessageHandler);
-
-  if (coreBreakerState?.inWager) {
-    document.getElementById("core-breaker-wager")?.style.setProperty('display', 'none');
-    document.getElementById("core-breaker-cash-controls")?.style.setProperty('display', 'none');
-    const pfEl = document.getElementById("core-breaker-provably-fair");
-    if (pfEl && coreBreakerState.serverSeedHash) {
-      pfEl.style.display = "block";
-      pfEl.innerHTML = renderProvablyFairBadge(coreBreakerState.serverSeedHash, true);
-      pfEl.onclick = () => window.showProvablyFairInfo(coreBreakerState.serverSeedHash, coreBreakerState.serverSeed, coreBreakerState.matchId);
-    }
-  }
-}
-
-function updateCoreBreakerCashUI() {
-  const entry = getCurrentCashEntry();
-  const payout = entry * 2 * 0.85;
-  const cashLabel = document.getElementById("core-breaker-cash-label");
-  const cashPayout = document.getElementById("core-breaker-cash-payout");
-  if (cashLabel) cashLabel.textContent = `Entry: $${entry.toFixed(2)}`;
-  if (cashPayout) cashPayout.textContent = `Win: $${payout.toFixed(2)}`;
-  const cashUp = document.getElementById("core-breaker-cash-up");
-  const cashDown = document.getElementById("core-breaker-cash-down");
-  if (cashUp) cashUp.disabled = currentCashEntryIndex >= CASH_ENTRY_AMOUNTS.length - 1;
-  if (cashDown) cashDown.disabled = currentCashEntryIndex <= 0;
-}
-
-async function handleCoreBreakerWagerClick() {
-  if (!supabaseClient || !currentUser) {
-    openAuthModal("login");
-    return;
-  }
-  const canPlay = await checkBanBeforeGame('core_breaker');
-  if (!canPlay) return;
-  const btn = document.getElementById("core-breaker-wager");
-  if (!btn) return;
-  const cashEntry = getCurrentCashEntry();
-  const now = Date.now();
-  const last = lastWagerAtByGame["core-breaker"] || 0;
-  if (now - last < WAGER_COOLDOWN_MS) {
-    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Core Breaker match.`);
-    return;
-  }
-  if (coreBreakerState?.inWager) {
-    btn.style.display = "none";
-    alert("You already have an active tournament run. Finish it before starting another.");
-    return;
-  }
-  if ((currentUser.cash_balance ?? 0) < cashEntry) {
-    alert(`Not enough cash for a $${cashEntry.toFixed(2)} entry. Please deposit more.`);
-    return;
-  }
-
-  btn.disabled = true;
-  btn.style.display = "none";
-  try {
-    const match = await createCashMatchForGame("core-breaker", cashEntry);
-    if (!match) throw new Error("Could not create cash match.");
-    const slot = match.player2_id === currentUser.id ? "player2" : "player1";
-    lastWagerAtByGame["core-breaker"] = now;
-    coreBreakerState = coreBreakerState || {};
-    Object.assign(coreBreakerState, {
-      inWager: true,
-      matchId: match.id,
-      playerSlot: slot,
-      gameOverReported: false,
-      latestScore: 0,
-      cashEntry,
-      matchStartedAt: matchPlayerStartedAt(match, slot) || new Date().toISOString(),
-      provablyFairId: match.provablyFairId || null,
-      serverSeedHash: match.serverSeedHash || null,
-      serverSeed: match.serverSeed || null,
-    });
-    await loadCurrentUser();
-    const iframe = document.getElementById("core-breaker-iframe");
-    if (iframe) iframe.src = `games/core-breaker/index.html?arcade=1&v=1&seed=${encodeURIComponent(match.id)}`;
-    const scoreEl = document.getElementById("core-breaker-score");
-    if (scoreEl) scoreEl.textContent = "0";
-    const resultEl = document.getElementById("core-breaker-wager-result");
-    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both players get the same seeded structure, materials, weak points, and cores.`;
-    const pfEl = document.getElementById("core-breaker-provably-fair");
-    if (pfEl && coreBreakerState.serverSeedHash) {
-      pfEl.style.display = "block";
-      pfEl.innerHTML = renderProvablyFairBadge(coreBreakerState.serverSeedHash, true);
-      pfEl.onclick = () => window.showProvablyFairInfo(coreBreakerState.serverSeedHash, null, coreBreakerState.matchId);
-    }
-  } catch (err) {
-    console.error(err);
-    alert(err.message || "Failed to start wager match.");
-  } finally {
-    if (btn && !coreBreakerState?.inWager) btn.disabled = false;
-  }
-}
-
-async function handleCoreBreakerProgress(score) {
-  if (!supabaseClient || !currentUser || !coreBreakerState?.inWager || !coreBreakerState.matchId || !coreBreakerState.playerSlot) return;
-  coreBreakerState.latestScore = score;
-  try {
-    await submitMatchScore(coreBreakerState.matchId, coreBreakerState.playerSlot, score, false);
-  } catch (err) {
-    console.error("Failed to submit live score", err);
-  }
-}
-
 function finishVelocityRunAfterContinue() {
   if (velocityRunContinuePending) return;
   velocityRunContinuePending = true;
@@ -5220,14 +5012,6 @@ function stopAllGames() {
   midnightBowlingFinalSubmit = null;
   midnightBowlingContinuePending = false;
   midnightBowlingState = null;
-
-  if (coreBreakerMessageHandler) {
-    window.removeEventListener("message", coreBreakerMessageHandler);
-    coreBreakerMessageHandler = null;
-  }
-  coreBreakerFinalSubmit = null;
-  coreBreakerContinuePending = false;
-  coreBreakerState = null;
 
   if (velocityRunMessageHandler) {
     window.removeEventListener("message", velocityRunMessageHandler);
