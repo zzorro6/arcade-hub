@@ -15,8 +15,8 @@
   const params = new URLSearchParams(location.search);
   const MANUAL = params.get('manual') === '1';
   const ARCADE = params.get('arcade') === '1';
-  const METRO_RUNNER = { id: 'metro-courier', height: 1.0, build: 0.96, skin: 0xcbd5e1, top: 0x0f172a, pants: 0x111827, shoes: 0x22d3ee, hair: 0x0f172a, hat: 'helmet', hatColor: 0x0b1220, extra: 'neon', extraColor: 0x22d3ee };
-  const METRO_BOARD = { id: 'metro-board', base: 0x0f172a, a: 0x22d3ee, b: 0xd946ef, pattern: 'grid', glow: true };
+  const METRO_RUNNER = { id: 'metro-courier', height: 1.0, build: 0.96, skin: 0xcbd5e1, top: 0x1f2937, pants: 0x111827, shoes: 0xf59e0b, hair: 0x0f172a, hat: 'helmet', hatColor: 0x1f2937, extra: 'neon', extraColor: 0xfbbf24 };
+  const METRO_BOARD = { id: 'metro-board', base: 0x1f2937, a: 0xf59e0b, b: 0xd946ef, pattern: 'grid', glow: true };
   const hashSeed = (text) => {
     let h = 1779033703 ^ text.length;
     for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }

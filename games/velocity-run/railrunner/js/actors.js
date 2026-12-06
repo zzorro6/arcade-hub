@@ -11,8 +11,8 @@
   const W = K.TRAIN_HALF_W * 2;
   const CAR = K.CAR_LEN;
 
-  const PASSENGER = [0x0891b2, 0x164e63, 0xd946ef, 0xf59e0b, 0x0f766e, 0x334155];
-  const FREIGHT = [0x7c2d12, 0x1e3a8a, 0x155e75, 0x475569, 0xa21caf, 0x3f3f46];
+  const PASSENGER = [0xb45309, 0x7c2d12, 0xdc2626, 0xd946ef, 0xf59e0b, 0x475569];
+  const FREIGHT = [0x9a3412, 0x713f12, 0x86198f, 0x57534e, 0xbe123c, 0x3f3f46];
 
   // ---------- train cars: four meshes each (paint tinted per train, details, glass, lights) ----------
   // Local frame: the front of the car at z = 0, the car runs to z = CAR; x across, y up.
@@ -245,10 +245,10 @@
     // coins
     const COINS = 800;
     const coinGeo = G.merge([
-      G.part(new THREE.TorusGeometry(0.32, 0.065, 8, 24), 0x22d3ee),
-      G.part(new THREE.OctahedronGeometry(0.18), 0xf8fafc),
+      G.part(new THREE.TorusGeometry(0.32, 0.065, 8, 24), 0xf59e0b),
+      G.part(new THREE.OctahedronGeometry(0.18), 0xfdf2f8),
     ]);
-    const coinMat = L({ vertexColors: true, emissive: 0x0891b2 });
+    const coinMat = L({ vertexColors: true, emissive: 0xb45309 });
     const coinMesh = new THREE.InstancedMesh(coinGeo, coinMat, COINS);
     coinMesh.frustumCulled = false;
     scene.add(coinMesh);

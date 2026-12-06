@@ -218,7 +218,7 @@
         glow.spawn(x + rr(-0.3, 0.3), y + 0.04, z + rr(-0.6, 0.6), rr(-0.3, 0.3), rr(0, 0.5), -v * 0.2, 0.35, 0.18, 0.02, board ? board.userData.cfg.b : 0x4fe3ff, 1, 0, 1);
       }
       if (metro && run.alive && !R.flying(run) && rnd() < 0.45) {
-        glow.spawn(x + rr(-0.16, 0.16), y + rr(0.12, 0.75), z - rr(0.35, 0.9), rr(-0.12, 0.12), rr(0.05, 0.3), -v * 0.22, rr(0.25, 0.45), 0.18, 0.02, rnd() < 0.75 ? 0x22d3ee : 0xffffff, 1, 0, 1.4);
+        glow.spawn(x + rr(-0.16, 0.16), y + rr(0.12, 0.75), z - rr(0.35, 0.9), rr(-0.12, 0.12), rr(0.05, 0.3), -v * 0.22, rr(0.25, 0.45), 0.18, 0.02, rnd() < 0.7 ? 0xfbbf24 : 0xfdf2f8, 1, 0, 1.4);
       }
       // dust from the feet and while sliding
       dustT -= dt;

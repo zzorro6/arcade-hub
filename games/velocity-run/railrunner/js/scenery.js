@@ -50,9 +50,9 @@
       ground: 0x4a4640, wall: 0x6a645a, bed: 0x4d4840, windows: 1, lamps: 1, neon: 1, water: 0x111111, skyline: 0x111111,
     },
     neon: {
-      top: 0x020617, horizon: 0x083344, fog: 0x071827, fogNear: 30, fogFar: 160, hemiSky: 0x164e63, hemiGround: 0x0f172a, hemi: 0.7,
-      sun: 0x67e8f9, sunI: 0.46, sunDir: [-0.3, 0.7, 0.6], sunGlow: 0.5, stars: 1, cloud: 0.18,
-      ground: 0x1e293b, wall: 0x334155, bed: 0x111827, windows: 1, lamps: 1, neon: 1.45, water: 0x0e7490, skyline: 0x0f172a,
+      top: 0x18122a, horizon: 0x7c2d12, fog: 0x3a2a24, fogNear: 38, fogFar: 190, hemiSky: 0xffedd5, hemiGround: 0x292524, hemi: 0.95,
+      sun: 0xffb45e, sunI: 0.68, sunDir: [-0.3, 0.7, 0.6], sunGlow: 0.75, stars: 0.7, cloud: 0.25,
+      ground: 0x44403c, wall: 0x57534e, bed: 0x292524, windows: 1, lamps: 1, neon: 1.35, water: 0x7c2d12, skyline: 0x292524,
     },
   };
   const COLOR_KEYS = ['top', 'horizon', 'fog', 'hemiSky', 'hemiGround', 'sun', 'ground', 'wall', 'bed', 'water', 'skyline'];
@@ -170,7 +170,7 @@
     });
     // billboards: invented goods and slogans
     const ADS = [
-      ['METRO RUSH', '#083344', '#67e8f9'], ['ARCADE HUB', '#1d1d40', '#ffffff'], ['1V1 DUELS', '#7a1fd1', '#ffe14f'], ['CORE CUP', '#0b6fb8', '#e8ffe8'],
+      ['METRO RUSH', '#7c2d12', '#fbbf24'], ['ARCADE HUB', '#3f3f46', '#ffffff'], ['1V1 DUELS', '#7a1fd1', '#ffe14f'], ['CORE CUP', '#713f12', '#e8ffe8'],
       ['RANKED RUN', '#312e81', '#22d3ee'], ['TOP 5 LIVE', '#111827', '#fbbf24'], ['SKILL PAYS', '#134e4a', '#a7f3d0'], ['FINAL MILE', '#4c1d95', '#f0abfc'],
     ];
     T.ads = G.atlas(4, 2, 256, (g, x, y, w, h, i) => {
@@ -187,7 +187,7 @@
       g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(x + 3, y + 3, w - 6, h - 6);
     });
     // neon signs: outlines that glow
-    const NEON = [['RUSH', '#22d3ee'], ['1V1', '#d946ef'], ['HUB', '#f59e0b'], ['METRO', '#38bdf8'], ['★', '#fbbf24'], ['CORE', '#a3e635'], ['→', '#f472b6'], ['PAY', '#34d399']];
+    const NEON = [['RUSH', '#fbbf24'], ['1V1', '#d946ef'], ['HUB', '#f59e0b'], ['METRO', '#fb7185'], ['★', '#fbbf24'], ['CORE', '#a3e635'], ['→', '#f472b6'], ['PAY', '#34d399']];
     T.neon = G.atlas(4, 2, 256, (g, x, y, w, h, i) => {
       const [txt, c] = NEON[i];
       g.fillStyle = '#05050a'; g.fillRect(x, y, w, h);
