@@ -1616,8 +1616,8 @@ const gameCards = [
   },
   {
     id: "kill-the-bird",
-    title: "Kill the Bird",
-    description: "90-second seeded 3D hunting duel. Tap birds across the moor, reload carefully, and hunt bonus targets on the identical flight order as your opponent.",
+    title: "Marsh Hunt",
+    description: "90-second seeded 3D marksman duel. Pick off birds across the marsh, manage your reloads, and hit bonus targets on the identical flight order as your opponent.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -4054,8 +4054,8 @@ function mountKillTheBird() {
   const root = document.getElementById("game-root");
   const practiceSeed = crypto.randomUUID();
   const gameUrl = killTheBirdState?.inWager && killTheBirdState.matchId
-    ? `games/kill-the-bird/index.html?arcade=1&v=4&seed=${encodeURIComponent(killTheBirdState.matchId)}`
-    : `games/kill-the-bird/index.html?arcade=1&v=4&seed=${encodeURIComponent(practiceSeed)}`;
+    ? `games/kill-the-bird/index.html?arcade=1&v=5&seed=${encodeURIComponent(killTheBirdState.matchId)}`
+    : `games/kill-the-bird/index.html?arcade=1&v=5&seed=${encodeURIComponent(practiceSeed)}`;
   root.innerHTML = `
     <div class="germs-layout">
       <div class="germs-top">
@@ -4073,15 +4073,15 @@ function mountKillTheBird() {
       </div>
       <div class="card" data-leaderboard-card="true" style="margin-top:0.5rem; margin-bottom:0.75rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Kill the Bird</h3>
+          <h3 class="section-title" style="margin-bottom:0;">Top 5 - Marsh Hunt</h3>
           <button id="kill-the-bird-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
         </div>
         <div id="kill-the-bird-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
       </div>
       <div class="pro-golf-frame-wrap kill-the-bird-frame-wrap">
-        <iframe id="kill-the-bird-iframe" title="Kill the Bird" src="${gameUrl}" allow="autoplay"></iframe>
+        <iframe id="kill-the-bird-iframe" title="Marsh Hunt" src="${gameUrl}" allow="autoplay"></iframe>
       </div>
-      <div class="small-text" style="margin-top:0.5rem;">Hunt birds across the moor for 90 seconds. Tap targets to shoot; far birds and bonus targets are worth more.</div>
+      <div class="small-text" style="margin-top:0.5rem;">Pick off birds across the marsh for 90 seconds. Tap targets to shoot; far birds and bonus targets are worth more.</div>
       <div class="small-text" id="kill-the-bird-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
       <div id="kill-the-bird-provably-fair" style="margin-top:0.5rem;display:none;"></div>
     </div>`;
@@ -4117,7 +4117,7 @@ function mountKillTheBird() {
       if (killTheBirdState) killTheBirdState.latestScore = score;
       document.getElementById('play-toolbar')?.remove();
       if (killTheBirdState?.inWager) {
-        killTheBirdFinalSubmit = submitTimedOutMatch('Time expired. Your final Kill the Bird score was submitted.', score, false);
+        killTheBirdFinalSubmit = submitTimedOutMatch('Time expired. Your final Marsh Hunt score was submitted.', score, false);
       }
     } else if (event.data.type === 'kill-the-bird-continue') {
       finishKillTheBirdAfterContinue();
@@ -4198,7 +4198,7 @@ async function handleKillTheBirdWagerClick() {
     });
     await loadCurrentUser();
     const iframe = document.getElementById("kill-the-bird-iframe");
-    if (iframe) iframe.src = `games/kill-the-bird/index.html?arcade=1&v=4&seed=${encodeURIComponent(match.id)}`;
+    if (iframe) iframe.src = `games/kill-the-bird/index.html?arcade=1&v=5&seed=${encodeURIComponent(match.id)}`;
     const scoreEl = document.getElementById("kill-the-bird-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("kill-the-bird-wager-result");

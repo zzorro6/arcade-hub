@@ -249,7 +249,7 @@ test('Prime Shot uses a seeded 90-second paid flow and Continue handoff', () => 
 
 test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () => {
   assert.match(source, /id: "kill-the-bird"/);
-  assert.match(source, /title: "Kill the Bird"/);
+  assert.match(source, /title: "Marsh Hunt"/);
   assert.match(source, /mountKillTheBird\(\)/);
   assert.match(source, /games\/kill-the-bird\/index\.html\?arcade=1/);
   assert.match(source, /seed=\$\{encodeURIComponent\(killTheBirdState\.matchId\)\}/);
@@ -291,7 +291,7 @@ test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () 
   assert.match(source, /'kill-the-bird': killTheBirdState/);
   assert.match(source, /currentGameId === 'kill-the-bird'/);
   assert.match(source, /timeoutMs: KILL_THE_BIRD_MATCH_TIMEOUT_MS/);
-  assert.match(adminSource, /'kill-the-bird': 'Kill the Bird'/);
+  assert.match(adminSource, /'kill-the-bird': 'Marsh Hunt'/);
   assert.match(moneySql, /'prime-shot','kill-the-bird','midnight-bowling'/);
   assert.equal((moneySql.match(/'kill-the-bird'/g) || []).length, 1);
 });
