@@ -11,6 +11,7 @@ const sql = fs.readFileSync(path.join(__dirname, 'reveal-claims.sql'), 'utf8');
 const moneySql = fs.readFileSync(path.join(__dirname, 'money-hardening.sql'), 'utf8');
 const primeShotSource = fs.readFileSync(path.join(__dirname, 'games', 'prime-shot', 'src', 'game.js'), 'utf8');
 const killTheBirdSource = fs.readFileSync(path.join(__dirname, 'games', 'kill-the-bird', 'src', 'game.mjs'), 'utf8');
+const skylineRunSource = fs.readFileSync(path.join(__dirname, 'games', 'skyline-run', 'index.html'), 'utf8');
 const killTheBirdEngineSource = fs.readFileSync(path.join(__dirname, 'games', 'kill-the-bird', 'vendor', 'killthebird-engine.mjs'), 'utf8');
 const midnightBowlingSource = fs.readFileSync(path.join(__dirname, 'games', 'midnight-bowling', 'src', 'game.js'), 'utf8');
 const velocityRunSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'js', 'app.js'), 'utf8');
@@ -292,8 +293,46 @@ test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () 
   assert.match(source, /currentGameId === 'kill-the-bird'/);
   assert.match(source, /timeoutMs: KILL_THE_BIRD_MATCH_TIMEOUT_MS/);
   assert.match(adminSource, /'kill-the-bird': 'Marsh Hunt'/);
-  assert.match(moneySql, /'prime-shot','kill-the-bird','midnight-bowling'/);
+  assert.match(moneySql, /'prime-shot','kill-the-bird','skyline-run','midnight-bowling'/);
   assert.equal((moneySql.match(/'kill-the-bird'/g) || []).length, 1);
+});
+
+test('Skylane Run uses a seeded flight duel with a tie-resistant scorecard', () => {
+  assert.match(source, /id: "skyline-run"/);
+  assert.match(source, /title: "Skylane Run"/);
+  assert.match(source, /mountSkylineRun\(\)/);
+  assert.match(source, /games\/skyline-run\/index\.html\?arcade=1/);
+  assert.match(source, /seed=\$\{encodeURIComponent\(skylineRunState\.matchId\)\}/);
+  assert.match(source, /skylineRunState\.latestScore = score/);
+  assert.match(source, /submitMatchScore\(skylineRunState\.matchId, skylineRunState\.playerSlot, score, false\)/);
+  assert.match(source, /skyline-run-started/);
+  assert.match(source, /skyline-run-progress/);
+  assert.match(source, /skyline-run-gameover/);
+  assert.match(source, /skyline-run-continue/);
+  assert.match(source, /finishSkylineRunAfterContinue/);
+  assert.match(source, /Promise\.resolve\(skylineRunFinalSubmit\)/);
+  assert.match(source, /createCashMatchForGame\("skyline-run", cashEntry\)/);
+  assert.match(source, /updateSkylineRunCashUI\(\)/);
+  assert.match(source, /'skyline-run': skylineRunState/);
+  assert.match(source, /currentGameId === 'skyline-run'/);
+  assert.match(source, /timeoutMs: SKYLINE_RUN_MATCH_TIMEOUT_MS/);
+  assert.match(skylineRunSource, /skyline-run-ready/);
+  assert.match(skylineRunSource, /arcade-score-request/);
+  assert.match(skylineRunSource, /mulberry32\(arcadeHash\(ARCADE\.seed\)\)/);
+  assert.match(skylineRunSource, /matchStats\.gateOffsets\.push/);
+  assert.match(skylineRunSource, /gatePrecPts/);
+  assert.match(skylineRunSource, /airmanshipPts/);
+  assert.match(skylineRunSource, /locPts/);
+  assert.match(skylineRunSource, /gsPts/);
+  assert.match(skylineRunSource, /sinkPts/);
+  assert.match(skylineRunSource, /updateWind\(envT\)/);
+  assert.match(skylineRunSource, /updateWeather\(envT\)/);
+  assert.match(skylineRunSource, /turbulence\(dt, envT/);
+  assert.match(skylineRunSource, /\.\/vendor\/three\.module\.js/);
+  assert.doesNotMatch(skylineRunSource, /unpkg\.com/);
+  assert.match(adminSource, /'skyline-run': 'Skylane Run'/);
+  assert.match(moneySql, /'kill-the-bird','skyline-run','midnight-bowling'/);
+  assert.equal((moneySql.match(/'skyline-run'/g) || []).length, 1);
 });
 
 test('Midnight Bowling uses a seeded 90-second paid flow and Continue handoff', () => {

@@ -1025,6 +1025,8 @@ function setCashEntryIndex(nextIndex) {
   if (typeof updateMidnightBowlingCashUI === "function") updateMidnightBowlingCashUI();
   if (typeof updateVelocityRunCashUI === "function") updateVelocityRunCashUI();
   if (typeof updateRainlineCashUI === "function") updateRainlineCashUI();
+  if (typeof updateKillTheBirdCashUI === "function") updateKillTheBirdCashUI();
+  if (typeof updateSkylineRunCashUI === "function") updateSkylineRunCashUI();
 }
 
 function increaseCashEntry() {
@@ -1621,6 +1623,13 @@ const gameCards = [
     mode: "1v1 skill",
     comingSoon: false,
   },
+  {
+    id: "skyline-run",
+    title: "Skylane Run",
+    description: "One seeded flight: take off, thread the gate course, and grease the landing at the destination field. Same route, wind and weather as your opponent — precision decides it.",
+    mode: "1v1 skill",
+    comingSoon: false,
+  },
 ];
 
 let hubPanel = 'games';
@@ -1690,6 +1699,7 @@ function renderHub() {
     "pro-golf": { icon: "GOLF", category: "sports" },
     "prime-shot": { icon: "SHOT", category: "sports" },
     "kill-the-bird": { icon: "HUNT", category: "action" },
+    "skyline-run": { icon: "FLY", category: "sports" },
     "rainline": { icon: "DRIFT", category: "sports" },
   };
 
@@ -1890,6 +1900,10 @@ let primeShotFinalSubmit = null;
 let primeShotContinuePending = false;
 let killTheBirdState = null;
 let killTheBirdMessageHandler = null;
+let skylineRunState = null;
+let skylineRunMessageHandler = null;
+let skylineRunFinalSubmit = null;
+let skylineRunContinuePending = false;
 let killTheBirdFinalSubmit = null;
 let killTheBirdContinuePending = false;
 let midnightBowlingState = null;
@@ -1915,6 +1929,7 @@ let germsWagerMode = "cash"; // "coin" or "cash" (coin wagers hidden for now)
 const RAINLINE_TRACK_IDS = ["city", "harbor", "switchback", "district", "terminal", "ridgeline", "dockside", "crescent"];
 const PRIME_SHOT_MATCH_TIMEOUT_MS = 180000;
 const KILL_THE_BIRD_MATCH_TIMEOUT_MS = 180000;
+const SKYLINE_RUN_MATCH_TIMEOUT_MS = 480000;
 const MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS = 180000;
 const VELOCITY_RUN_MATCH_TIMEOUT_MS = 300000;
 
@@ -1968,6 +1983,7 @@ function activeTimedMatch() {
   if (currentGameId === 'pro-golf') return { state: proGolfState, scoreId: 'pro-golf-score', resultId: 'pro-golf-wager-result', timeoutMs: MATCH_TIMEOUT_MS };
   if (currentGameId === 'prime-shot') return { state: primeShotState, scoreId: 'prime-shot-score', resultId: 'prime-shot-wager-result', timeoutMs: PRIME_SHOT_MATCH_TIMEOUT_MS };
   if (currentGameId === 'kill-the-bird') return { state: killTheBirdState, scoreId: 'kill-the-bird-score', resultId: 'kill-the-bird-wager-result', timeoutMs: KILL_THE_BIRD_MATCH_TIMEOUT_MS };
+  if (currentGameId === 'skyline-run') return { state: skylineRunState, scoreId: 'skyline-run-score', resultId: 'skyline-run-wager-result', timeoutMs: SKYLINE_RUN_MATCH_TIMEOUT_MS };
   if (currentGameId === 'midnight-bowling') return { state: midnightBowlingState, scoreId: 'midnight-bowling-score', resultId: 'midnight-bowling-wager-result', timeoutMs: MIDNIGHT_BOWLING_MATCH_TIMEOUT_MS };
   if (currentGameId === 'velocity-run') return { state: velocityRunState, scoreId: 'velocity-run-score', resultId: 'velocity-run-wager-result', timeoutMs: VELOCITY_RUN_MATCH_TIMEOUT_MS };
   if (currentGameId === 'rainline') return { state: rainlineState, scoreId: 'rainline-score', resultId: 'rainline-wager-result', timeoutMs: RAINLINE_MATCH_TIMEOUT_MS };
@@ -2106,7 +2122,7 @@ function unlockGameArea() {
     exit.className = 'btn btn-secondary';
     exit.textContent = 'Forfeit / Exit';
     exit.onclick = async () => {
-      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'kill-the-bird': killTheBirdState, 'midnight-bowling': midnightBowlingState, 'rainline': rainlineState, 'velocity-run': velocityRunState, 'night-shift': nightShiftState };
+      const states = { 'pro-golf': proGolfState, 'prime-shot': primeShotState, 'kill-the-bird': killTheBirdState, 'skyline-run': skylineRunState, 'midnight-bowling': midnightBowlingState, 'rainline': rainlineState, 'velocity-run': velocityRunState, 'night-shift': nightShiftState };
       const state = states[currentGameId];
       const confirmed = await showPlayConfirmation(state?.inWager
         ? {
@@ -2141,7 +2157,7 @@ function unlockGameArea() {
     shell?.append(toolbar);
     const warning = document.createElement('div');
     warning.id = 'play-warning';
-    warning.className = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
+    warning.className = [proGolfState, primeShotState, killTheBirdState, skylineRunState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
     warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
     shell?.append(warning);
   }
@@ -2222,6 +2238,8 @@ function renderGameScreen() {
     mountPrimeShot();
   } else if (currentGameId === "kill-the-bird") {
     mountKillTheBird();
+  } else if (currentGameId === "skyline-run") {
+    mountSkylineRun();
   } else if (currentGameId === "midnight-bowling") {
     mountMidnightBowling();
   } else if (currentGameId === "velocity-run") {
@@ -2235,7 +2253,7 @@ function renderGameScreen() {
 
   // The game stays locked behind an overlay until the player picks Start
   // Tournament (any *-wager button) or Practice — no free preview play.
-  const inWager = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((s) => s?.inWager);
+  const inWager = [proGolfState, primeShotState, killTheBirdState, skylineRunState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((s) => s?.inWager);
   if (!inWager) lockGameArea();
   else unlockGameArea();
   shell.addEventListener("click", async (e) => {
@@ -2243,7 +2261,7 @@ function renderGameScreen() {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const check = setInterval(() => {
       if (!document.body.contains(shell)) { clearInterval(check); return; }
-      const active = [proGolfState, primeShotState, killTheBirdState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager);
+      const active = [proGolfState, primeShotState, killTheBirdState, skylineRunState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager);
       if (active) { clearInterval(check); unlockGameArea(); }
     }, 100);
     setTimeout(() => clearInterval(check), 30000);
@@ -4227,6 +4245,196 @@ async function handleKillTheBirdProgress(score) {
   }
 }
 
+function finishSkylineRunAfterContinue() {
+  if (skylineRunContinuePending) return;
+  skylineRunContinuePending = true;
+  const wasPaid = Boolean(skylineRunState?.matchId);
+  void Promise.resolve(skylineRunFinalSubmit).finally(() => {
+    exitGameFullscreen();
+    stopAllGames();
+    currentView = 'hub';
+    currentGameId = null;
+    if (wasPaid) hubPanel = 'results';
+    render();
+    skylineRunFinalSubmit = null;
+    skylineRunContinuePending = false;
+  });
+}
+
+function mountSkylineRun() {
+  const root = document.getElementById("game-root");
+  const practiceSeed = crypto.randomUUID();
+  const gameUrl = skylineRunState?.inWager && skylineRunState.matchId
+    ? `games/skyline-run/index.html?arcade=1&v=1&seed=${encodeURIComponent(skylineRunState.matchId)}`
+    : `games/skyline-run/index.html?arcade=1&v=1&seed=${encodeURIComponent(practiceSeed)}`;
+  root.innerHTML = `
+    <div class="germs-layout">
+      <div class="germs-top">
+        <div class="small-text">Score this run</div>
+        <div class="chicken-score" id="skyline-run-score">0</div>
+        <button class="btn btn-secondary" id="skyline-run-wager">Start Match</button>
+        <div id="skyline-run-cash-controls">
+          <div class="bet-row">
+            <button class="bet-btn" id="skyline-run-cash-down">-</button>
+            <span class="bet-label" id="skyline-run-cash-label">Entry: $1.00</span>
+            <button class="bet-btn" id="skyline-run-cash-up">+</button>
+          </div>
+          <div class="small-text" id="skyline-run-cash-payout" style="margin-top:0.15rem; min-height:1em;">Win: $1.70</div>
+        </div>
+        <div class="small-text" style="display:flex; justify-content:space-between; align-items:center; margin-top:0.4rem;">
+          <span>Top runs</span>
+          <button id="skyline-run-leaderboard-refresh" class="btn btn-secondary" style="padding:0.2rem 0.6rem;font-size:0.7rem;">Refresh</button>
+        </div>
+        <div id="skyline-run-leaderboard" class="small-text" style="margin-top:0.4rem; max-height:180px; overflow-y:auto;"></div>
+      </div>
+      <div class="pro-golf-frame-wrap kill-the-bird-frame-wrap">
+        <iframe id="skyline-run-iframe" title="Skylane Run" src="${gameUrl}" allow="autoplay"></iframe>
+      </div>
+      <div class="small-text" id="skyline-run-wager-result" style="margin-top:0.25rem; min-height:1em;"></div>
+      <div id="skyline-run-provably-fair" style="margin-top:0.5rem;display:none;"></div>
+    </div>
+  `;
+  document.getElementById("skyline-run-wager")?.addEventListener("click", handleSkylineRunWagerClick);
+  document.getElementById("skyline-run-cash-down")?.addEventListener("click", () => decreaseCashEntry());
+  document.getElementById("skyline-run-cash-up")?.addEventListener("click", () => increaseCashEntry());
+  updateSkylineRunCashUI();
+  loadLeaderboardForGame("skyline-run", "skyline-run-leaderboard");
+  document.getElementById("skyline-run-leaderboard-refresh")?.addEventListener("click", () => {
+    loadLeaderboardForGame("skyline-run", "skyline-run-leaderboard");
+  });
+
+  if (skylineRunMessageHandler) window.removeEventListener("message", skylineRunMessageHandler);
+  skylineRunMessageHandler = async (event) => {
+    const iframe = document.getElementById("skyline-run-iframe");
+    if (!iframe || event.source !== iframe.contentWindow || !event.data) return;
+    if (skylineRunState?.inWager && event.data.seed && event.data.seed !== String(skylineRunState.matchId)) return;
+    if (event.data.type === 'skyline-run-started') {
+      if (skylineRunState?.inWager) skylineRunState.matchStartedAt = new Date().toISOString();
+    } else if (event.data.type === 'skyline-run-progress') {
+      const score = Number(event.data.score);
+      if (Number.isSafeInteger(score) && score >= 0 && score <= 10000) {
+        const scoreEl = document.getElementById("skyline-run-score");
+        if (scoreEl) scoreEl.textContent = String(score);
+        void handleSkylineRunProgress(score);
+      }
+    } else if (event.data.type === 'skyline-run-gameover') {
+      const score = Number(event.data.score);
+      if (!Number.isSafeInteger(score) || score < 0 || score > 10000) return;
+      const scoreEl = document.getElementById("skyline-run-score");
+      if (scoreEl) scoreEl.textContent = String(score);
+      if (skylineRunState) skylineRunState.latestScore = score;
+      document.getElementById('play-toolbar')?.remove();
+      if (skylineRunState?.inWager) {
+        skylineRunFinalSubmit = submitTimedOutMatch('Flight complete. Your final Skylane Run score was submitted.', score, false);
+      }
+    } else if (event.data.type === 'skyline-run-continue') {
+      finishSkylineRunAfterContinue();
+    }
+  };
+  window.addEventListener("message", skylineRunMessageHandler);
+
+  if (skylineRunState?.inWager) {
+    document.getElementById("skyline-run-wager")?.style.setProperty('display', 'none');
+    document.getElementById("skyline-run-cash-controls")?.style.setProperty('display', 'none');
+    const pfEl = document.getElementById("skyline-run-provably-fair");
+    if (pfEl && skylineRunState.serverSeedHash) {
+      pfEl.style.display = "block";
+      pfEl.innerHTML = renderProvablyFairBadge(skylineRunState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(skylineRunState.serverSeedHash, skylineRunState.serverSeed, skylineRunState.matchId);
+    }
+  }
+}
+
+function updateSkylineRunCashUI() {
+  const entry = getCurrentCashEntry();
+  const payout = entry * 2 * 0.85;
+  const cashLabel = document.getElementById("skyline-run-cash-label");
+  const cashPayout = document.getElementById("skyline-run-cash-payout");
+  if (cashLabel) cashLabel.textContent = `Entry: $${entry.toFixed(2)}`;
+  if (cashPayout) cashPayout.textContent = `Win: $${payout.toFixed(2)}`;
+  const cashUp = document.getElementById("skyline-run-cash-up");
+  const cashDown = document.getElementById("skyline-run-cash-down");
+  if (cashUp) cashUp.disabled = currentCashEntryIndex >= CASH_ENTRY_AMOUNTS.length - 1;
+  if (cashDown) cashDown.disabled = currentCashEntryIndex <= 0;
+}
+
+async function handleSkylineRunWagerClick() {
+  if (!supabaseClient || !currentUser) {
+    openAuthModal("login");
+    return;
+  }
+  const canPlay = await checkBanBeforeGame('skyline_run');
+  if (!canPlay) return;
+  const btn = document.getElementById("skyline-run-wager");
+  if (!btn) return;
+  const cashEntry = getCurrentCashEntry();
+  const now = Date.now();
+  const last = lastWagerAtByGame["skyline-run"] || 0;
+  if (now - last < WAGER_COOLDOWN_MS) {
+    alert(`Please wait ${Math.ceil((WAGER_COOLDOWN_MS - (now - last)) / 1000)}s before starting another Skylane Run tournament.`);
+    return;
+  }
+  if (skylineRunState?.inWager) {
+    btn.style.display = "none";
+    alert("You already have an active tournament run. Finish it before starting another.");
+    return;
+  }
+  if ((currentUser.cash_balance ?? 0) < cashEntry) {
+    alert(`Not enough cash for a $${cashEntry.toFixed(2)} entry. Please deposit more.`);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.style.display = "none";
+  try {
+    const match = await createCashMatchForGame("skyline-run", cashEntry);
+    if (!match) throw new Error("Could not create cash match.");
+    const slot = match.player2_id === currentUser.id ? "player2" : "player1";
+    lastWagerAtByGame["skyline-run"] = now;
+    skylineRunState = skylineRunState || {};
+    Object.assign(skylineRunState, {
+      inWager: true,
+      matchId: match.id,
+      playerSlot: slot,
+      gameOverReported: false,
+      latestScore: 0,
+      cashEntry,
+      matchStartedAt: matchPlayerStartedAt(match, slot) || new Date().toISOString(),
+      provablyFairId: match.provablyFairId || null,
+      serverSeedHash: match.serverSeedHash || null,
+      serverSeed: match.serverSeed || null,
+    });
+    await loadCurrentUser();
+    const iframe = document.getElementById("skyline-run-iframe");
+    if (iframe) iframe.src = `games/skyline-run/index.html?arcade=1&v=1&seed=${encodeURIComponent(match.id)}`;
+    const scoreEl = document.getElementById("skyline-run-score");
+    if (scoreEl) scoreEl.textContent = "0";
+    const resultEl = document.getElementById("skyline-run-wager-result");
+    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both pilots fly the same seeded route, wind and weather.`;
+    const pfEl = document.getElementById("skyline-run-provably-fair");
+    if (pfEl && skylineRunState.serverSeedHash) {
+      pfEl.style.display = "block";
+      pfEl.innerHTML = renderProvablyFairBadge(skylineRunState.serverSeedHash, true);
+      pfEl.onclick = () => window.showProvablyFairInfo(skylineRunState.serverSeedHash, null, skylineRunState.matchId);
+    }
+  } catch (err) {
+    console.error(err);
+    alert(err.message || "Failed to start wager match.");
+  } finally {
+    if (btn && !skylineRunState?.inWager) btn.disabled = false;
+  }
+}
+
+async function handleSkylineRunProgress(score) {
+  if (!supabaseClient || !currentUser || !skylineRunState?.inWager || !skylineRunState.matchId || !skylineRunState.playerSlot) return;
+  skylineRunState.latestScore = score;
+  try {
+    await submitMatchScore(skylineRunState.matchId, skylineRunState.playerSlot, score, false);
+  } catch (err) {
+    console.error("Failed to submit live score", err);
+  }
+}
+
 function finishMidnightBowlingAfterContinue() {
   if (midnightBowlingContinuePending) return;
   midnightBowlingContinuePending = true;
@@ -5004,6 +5212,14 @@ function stopAllGames() {
   killTheBirdFinalSubmit = null;
   killTheBirdContinuePending = false;
   killTheBirdState = null;
+
+  if (skylineRunMessageHandler) {
+    window.removeEventListener("message", skylineRunMessageHandler);
+    skylineRunMessageHandler = null;
+  }
+  skylineRunFinalSubmit = null;
+  skylineRunContinuePending = false;
+  skylineRunState = null;
 
   if (midnightBowlingMessageHandler) {
     window.removeEventListener("message", midnightBowlingMessageHandler);
