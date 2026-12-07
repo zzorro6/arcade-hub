@@ -177,8 +177,14 @@
   #missionResult.on { pointer-events: auto; }
   #missionResult td small { display: block; opacity: .55; letter-spacing: 0; }
 
-  /* Duel cleanup: no radio chatter, no key list on touch devices */
+  /* Duel cleanup: no radio chatter, no minimap, no stray selection highlight */
   #radio { display: none !important; }
+  #mapPanel { display: none !important; }
+  html, body, #hud, #hud * {
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
   @media (pointer: coarse) {
     #help { display: none !important; }
     #start-keys { display: none !important; }
@@ -202,10 +208,9 @@
     #right { top: 12px; right: 12px; min-width: 150px; }
     #ils   { top: 118px; right: 12px; transform: scale(.82); transform-origin: top right; }
     #instPanel { bottom: 8px; transform: translateX(-50%) scale(.72); transform-origin: bottom center; }
-    #mapPanel  { transform: scale(.45); transform-origin: bottom right; right: 6px; bottom: 6px; }
     #stick { left: 12px; bottom: 24px; }
-    #pad-right { right: 16px; bottom: 110px; }
-    #throttle { height: 108px; width: 42px; }
+    #pad-right { right: 12px; bottom: 16px; }
+    #throttle { height: 120px; width: 42px; }
     #brake-btn { width: 46px; padding: 7px 0; }
     #banner b { font-size: 24px; letter-spacing: 6px; }
     #missionResult { top: 50%; transform: translate(-50%, -50%); }
@@ -336,7 +341,7 @@
   <div class="panel" id="help">
     W/S pitch &nbsp;&middot;&nbsp; A/D roll<br>
     &uarr;/&darr; throttle &nbsp;&middot;&nbsp; SPACE brakes<br>
-    C camera &nbsp;&middot;&nbsp; Z map &nbsp;&middot;&nbsp; M mute<br>
+    C camera &nbsp;&middot;&nbsp; M mute<br>
     <span style="opacity:.55">I instruments</span>
   </div>
 
@@ -2205,7 +2210,6 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR' && !mission.active) respawn();
   if (e.code === 'KeyC') cameraMode = (cameraMode + 1) % 3;
   if (e.code === 'KeyM') { muted = !muted; setBanner(muted ? 'SOUND OFF' : 'SOUND ON', 0.9); }
-  if (e.code === 'KeyZ') cycleMapZoom();
   if (e.code === 'KeyI') instPanel.classList.toggle('hidden');
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -4469,7 +4473,6 @@ function tick() {
   updateSoundscape();
   updateGlints();
   drawInstruments(dt);
-  drawMap(t);
 
   renderer.render(scene, camera);
 }
