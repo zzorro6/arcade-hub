@@ -176,6 +176,39 @@
   #missionResult { width: min(340px, calc(100vw - 32px)); max-height: 82vh; overflow-y: auto; touch-action: pan-y; }
   #missionResult.on { pointer-events: auto; }
   #missionResult td small { display: block; opacity: .55; letter-spacing: 0; }
+
+  /* Duel cleanup: no radio chatter, no key list on touch devices */
+  #radio { display: none !important; }
+  @media (pointer: coarse) {
+    #help { display: none !important; }
+    #start-keys { display: none !important; }
+  }
+
+  /* Phones must play in landscape — cover everything in portrait */
+  #rotate {
+    display: none; position: fixed; inset: 0; z-index: 99;
+    background: #060e18; color: #8affc1; letter-spacing: 4px;
+    align-items: center; justify-content: center; text-align: center;
+    font-size: 15px; line-height: 2; padding: 24px;
+  }
+  @media (pointer: coarse) and (orientation: portrait) {
+    #rotate { display: flex; }
+  }
+
+  /* Landscape phone layout: flight data up top, controls at the bottom
+     corners, map and instruments shrunk clear of them. */
+  @media (pointer: coarse) and (orientation: landscape) {
+    #left  { top: 12px; left: 12px; bottom: auto; min-width: 150px; }
+    #right { top: 12px; right: 12px; min-width: 150px; }
+    #ils   { top: 118px; right: 12px; transform: scale(.82); transform-origin: top right; }
+    #instPanel { bottom: 8px; transform: translateX(-50%) scale(.78); transform-origin: bottom center; }
+    #mapPanel  { transform: scale(.5); transform-origin: bottom right; right: 6px; bottom: 6px; }
+    #stick { left: 12px; bottom: 24px; }
+    #pad-right { right: 66px; bottom: 108px; }
+    #throttle { height: 118px; width: 46px; }
+    #banner b { font-size: 24px; letter-spacing: 6px; }
+    #missionResult { top: 50%; transform: translate(-50%, -50%); }
+  }
   #landing .hd, #missionResult .hd {
     font-size: 13px; letter-spacing: 4px; opacity: .75;
     padding-bottom: 9px; margin-bottom: 9px;
@@ -301,8 +334,8 @@
 <div id="hud">
   <div class="panel" id="help">
     W/S pitch &nbsp;&middot;&nbsp; A/D roll<br>
-    Q/E rudder &nbsp;&middot;&nbsp; &uarr;/&darr; throttle<br>
-    SPACE brakes &nbsp;&middot;&nbsp; C camera<br>
+    &uarr;/&darr; throttle &nbsp;&middot;&nbsp; SPACE brakes<br>
+    A/D steer on ground &nbsp;&middot;&nbsp; C camera<br>
     Z map &nbsp;&middot;&nbsp; M mute<br>
     <span style="opacity:.55">I instruments</span>
   </div>
@@ -395,6 +428,7 @@
   </div>
 </div>
 
+<div id="rotate">ROTATE YOUR PHONE<br><span style="opacity:.6">SKYLANE RUN IS PLAYED IN LANDSCAPE</span></div>
 <div id="flash"></div>
 
 <div id="start">
@@ -402,10 +436,11 @@
     <h1>SKYLANE</h1>
     <div class="sub">SEEDED FLIGHT DUEL &nbsp;&middot;&nbsp; CALLSIGN LANE ONE</div>
     <div class="sub" id="start-hint" style="letter-spacing:2px;margin-bottom:14px">
-      Take off, thread every gate, and grease the landing. Same route, wind and weather as your opponent.
+      Throttle up, pull back to lift off, thread every gate, then grease the landing.
+      Same route, wind and weather as your opponent.
     </div>
     <div class="sub" id="start-keys" style="letter-spacing:1px;margin-bottom:18px;opacity:.6">
-      W/S pitch &middot; A/D roll &middot; Q/E rudder &middot; up/down throttle &middot; SPACE brakes
+      W/S pitch &middot; A/D roll &middot; up/down throttle &middot; SPACE brakes
     </div>
     <button class="go" id="takeoff" style="background:none;border:1px solid #8affc1;color:#8affc1;padding:12px 34px;font:inherit;cursor:pointer;letter-spacing:4px">TAKE OFF</button>
   </div>
@@ -1818,6 +1853,12 @@ function headingTo(from, to) {
 }
 
 function respawn() {
+  // During a match a crash puts you back on the origin runway — it costs the
+  // crash penalty plus the time to take off again, never a free reposition.
+  if (mission.active && mission.origin) {
+    placeOnRunway(mission.origin, preferredEnd(mission.origin));
+    return;
+  }
   const p = START.clone();
   const aim = new THREE.Vector3(0, 0, 0);
 
@@ -2201,7 +2242,7 @@ const pad = { pitch: 0, roll: 0, throttle: -1, brake: false };
   stick.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
     stickId = e.pointerId;
-    stick.setPointerCapture(stickId);
+    try { stick.setPointerCapture(stickId); } catch (err) {}
     if (!state.started) startGame(); else stickMove(e);
   });
   stick.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) stickMove(e); });
@@ -2217,7 +2258,7 @@ const pad = { pitch: 0, roll: 0, throttle: -1, brake: false };
   thr.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
     thrId = e.pointerId;
-    thr.setPointerCapture(thrId);
+    try { thr.setPointerCapture(thrId); } catch (err) {}
     if (!state.started) { startGame(); return; }
     thrMove(e);
   });
@@ -2565,10 +2606,8 @@ const PLAYER_CS = 'LANE ONE';
 
 // Anything addressed to the player also pushes back the ambient chatter, so a
 // call meant for you is not immediately buried by routine traffic.
-function atcToPlayer(text) {
-  radio(STATION, text, true);
-  chatterTimer = Math.max(chatterTimer, 4.5);
-}
+// Tower chatter is silenced for the duel — the HUD stays clean on phones.
+function atcToPlayer() {}
 
 // Advisories repeat only after a decent gap, so a sustained condition does not
 // turn into a stuck record.
@@ -3379,7 +3418,9 @@ function updateFlight(dt) {
 
   const pitchIn = THREE.MathUtils.clamp(held('KeyS') - held('KeyW') + pad.pitch, -1, 1);
   let   rollIn  = THREE.MathUtils.clamp(held('KeyA') - held('KeyD') + pad.roll, -1, 1);
-  const yawIn   = held('KeyQ') - held('KeyE');
+  // Rudder is disabled in the air: phones have no Q/E, so removing it keeps
+  // the duel identical on every device. Banked turns still couple into yaw.
+  const yawIn   = 0;
 
   // Hands off the stick, the wings drift back to level — only while upright,
   // so deliberate inverted flight still holds.
@@ -3931,7 +3972,7 @@ function updateGroundRoll(dt) {
   state.vel.set(fwd.x * state.speed, 0, fwd.z * state.speed);
 
   // Rotate: the player has to pull back, it does not happen on its own.
-  if (state.speed > TAKEOFF_SPEED && held('KeyS')) {
+  if (state.speed > TAKEOFF_SPEED && (held('KeyS') || pad.pitch > 0.35)) {
     state.onGround = false;
     state.stopped = false;
     plane.rotateX(0.14);
