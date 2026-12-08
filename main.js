@@ -1278,6 +1278,7 @@ function renderProfileScreen() {
   if (!currentUser) {
     currentView = "hub";
     render();
+    openAuthModal("login");
     return;
   }
 
@@ -1797,6 +1798,10 @@ function renderHub() {
       hubPanel = target === 'results' ? 'results' : 'games';
       syncHubPanel();
       if (target === "account") {
+        if (!currentUser) {
+          openAuthModal("login");
+          return;
+        }
         currentView = "profile";
         render();
         return;
