@@ -6616,7 +6616,14 @@ async function loadAndRenderWagers() {
     let isTie = false;
 
     const filledSeats = [m.player1_id, m.player2_id, m.player3_id].filter(Boolean).length;
-    if (m.status !== "complete" && filledSeats < (m.max_players || 2)) {
+    if (m.refunded_at || m.status === "cancelled") {
+      const refundEntry = m.currency === "CASH" ? (m.cash_entry || 0) : (m.wager || 0);
+      statusLabel = m.status === "cancelled"
+        ? (m.currency === "CASH" ? `Cancelled - $${refundEntry.toFixed(2)} refunded` : `Cancelled - ${refundEntry} coins refunded`)
+        : (m.currency === "CASH" ? `Refunded $${refundEntry.toFixed(2)}` : `Refunded ${refundEntry} coins`);
+      statusKey = "tie";
+      isTie = true;
+    } else if (m.status !== "complete" && filledSeats < (m.max_players || 2)) {
       statusLabel = "Pending opponent";
       statusKey = "pending";
     } else if (m.status !== "complete") {
@@ -6686,6 +6693,10 @@ async function loadAndRenderWagers() {
         net = -entryAmount;
         displayAmount = -entryAmount;
       }
+    } else if (isTie) {
+      // Admin-cancelled / refunded match: entry came back to the player
+      net = 0;
+      displayAmount = entryAmount;
     } else if (m.status === "open" || m.status === "active") {
       // Pending match: show entry amount as pending
       displayAmount = -entryAmount; // negative because it's been paid
