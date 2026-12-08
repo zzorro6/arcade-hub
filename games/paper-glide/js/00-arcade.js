@@ -99,17 +99,19 @@ function pgFlightDone() {
   pgPost('progress', { score: PG.best });
   return bd;
 }
-function pgMatchOver() {
+function pgMatchOver(keepCard) {
   if (!ARCADE || PG.over) return;
   PG.over = true;
   pgPost('gameover', { score: PG.best });
   // final card: best-flight breakdown + Continue handoff
-  $('why').textContent = 'Match over — best flight counted';
-  $('final').textContent = PG.best.toLocaleString();
-  if (PG.bestRows) pgRenderBreakdown(PG.bestRows);
-  $('stats2').textContent = '';
-  $('starsFound').textContent = '';
-  $('sub').textContent = '';
+  if (!keepCard) {
+    $('why').textContent = 'Match over';
+    $('final').textContent = PG.best.toLocaleString();
+    if (PG.bestRows) pgRenderBreakdown(PG.bestRows);
+    $('stats2').textContent = '';
+    $('starsFound').textContent = '';
+    $('sub').textContent = '';
+  }
   $('again').hidden = true; $('endBtn').hidden = true;
   $('continueBtn').hidden = false;
   $('result').hidden = false;

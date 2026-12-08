@@ -1627,7 +1627,7 @@ const gameCards = [
   {
     id: "paper-glide",
     title: "Paper Glide",
-    description: "A 2-minute seeded paper-plane duel over Harbor City. Pull back, throw, and thread rings, stars and thermals — every throw faces the same wind and hazards as your opponent's.",
+    description: "One seeded paper-plane flight over Harbor City. Pull back, throw, and thread rings, stars and thermals — your opponent gets identical wind and hazards.",
     mode: "1v1 skill",
     comingSoon: false,
   },
@@ -4415,7 +4415,7 @@ async function handlePaperGlideWagerClick() {
     const scoreEl = document.getElementById("paper-glide-score");
     if (scoreEl) scoreEl.textContent = "0";
     const resultEl = document.getElementById("paper-glide-wager-result");
-    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). Both pilots get identical wind, rings and hazards on every throw.`;
+    if (resultEl) resultEl.textContent = `Match ${slot === "player2" ? "found" : "created"} ($${cashEntry.toFixed(2)} cash). One throw each — both pilots get identical wind, rings and hazards.`;
     const pfEl = document.getElementById("paper-glide-provably-fair");
     if (pfEl && paperGlideState.serverSeedHash) {
       pfEl.style.display = "block";

@@ -373,15 +373,11 @@ function finishArcade(d) {
   $('stats2').textContent = `${S.rings}/${rings.length} rings · ${S.stars} star${S.stars === 1 ? '' : 's'} · ${S.tricks} trick${S.tricks === 1 ? '' : 's'} · ${S.birdHits} bird hit${S.birdHits === 1 ? '' : 's'} · ${fmt(d)} m · ${S.air.toFixed(1)}s`;
   $('starsFound').textContent = '';
   $('starsReset').hidden = true;
-  const sub = $('sub');
-  sub.textContent = 'Match best ★ ' + PG.best.toLocaleString();
-  sub.className = 'sub';
+  $('sub').textContent = '';
   $('stall').hidden = true;
   setHint('');
-  if (pgTimeLeft() <= 0) { pgMatchOver(); return; }
-  $('again').hidden = false; $('continueBtn').hidden = true;
-  $('result').hidden = false;
-  $('again').focus({ preventScroll: true });
+  pgMatchOver(true); // one flight per match: keep this card, swap buttons for Continue
+  $('continueBtn').focus({ preventScroll: true });
 }
 $('continueBtn').addEventListener('click', () => pgPost('continue'));
 // "Continue" on a mid-match card ends the match now: submits the best score, then hands off
