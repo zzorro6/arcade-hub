@@ -13,7 +13,7 @@ function canvasSprite(w, h, draw, scale, fog = true) {
 }
 function textSprite(txt, color = '#2a2a30', scale = 2.2, size = 76) {
   return canvasSprite(256, 128, (x, w, h) => {
-    x.font = `700 ${size}px Kalam, "Patrick Hand", cursive`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = `700 ${size}px "Segoe UI", "Trebuchet MS", Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = color; x.fillText(txt, w / 2, h / 2 + 6);
   }, scale);
 }

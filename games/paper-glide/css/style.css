@@ -11,8 +11,8 @@ img{max-width:100%}
   --wash:#fffef9;
   --pencil:#7d7d86;
   --rule:#cfdcef;
-  --display:"Kalam","Patrick Hand","Comic Sans MS",cursive;
-  --hand:"Patrick Hand","Kalam","Comic Sans MS",cursive;
+  --display:"Segoe UI","Trebuchet MS",Roboto,Arial,sans-serif;
+  --hand:"Segoe UI","Trebuchet MS",Roboto,Arial,sans-serif;
   --sketch-radius:255px 15px 225px 15px/15px 225px 15px 255px;
   color-scheme:light;
 }
@@ -60,6 +60,7 @@ button:focus-visible{outline:3px dashed var(--ballpoint);outline-offset:3px}
 .result,.guide{position:fixed;inset:0;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));pointer-events:none}
 .card{pointer-events:auto;background:var(--wash);border:2.5px solid var(--ink);border-radius:var(--sketch-radius);
   box-shadow:5px 6px 0 var(--ink);padding:18px 26px 22px;text-align:center;transform:rotate(-1.5deg);width:min(320px,100%);
+  max-height:calc(100vh - 24px);overflow-y:auto;
   display:flex;flex-direction:column;align-items:center;gap:4px;
   background-image:repeating-linear-gradient(to bottom,transparent 0 29px,var(--rule) 29px 30px);background-position:0 12px}
 .card .why{font-size:1.3rem;margin:0}
@@ -146,4 +147,17 @@ body.in-hangar .hud,body.in-hangar .wind,body.in-hangar .hint,body.in-hangar .to
 .brow .bnote{color:var(--pencil);font-size:.92rem;text-align:right}
 .brow b{font-variant-numeric:tabular-nums}
 .btot{border-top:1.5px solid var(--ink);margin-top:4px;padding-top:3px;font-weight:700;font-size:1.12rem}
+/* landscape phones: keep the whole result card and its buttons on screen */
+@media (orientation:landscape) and (max-height:520px){
+  .result{padding:8px}
+  .card{width:min(430px,92vw);max-height:calc(100vh - 16px);padding:10px 20px 12px;gap:2px}
+  .card .big{font-size:2.2rem;margin:0}
+  .card .why{font-size:1.05rem}
+  .card .stats2{font-size:.95rem}
+  .card .sub{margin-bottom:4px}
+  .br{font-size:.95rem}
+  .again{font-size:1.05rem;padding:6px 18px}
+  .card .btnrow{gap:10px}
+}
+.card .btnrow{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
 @media (prefers-reduced-motion:reduce){.wind svg,.toast{transition:none}}

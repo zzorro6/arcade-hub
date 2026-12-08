@@ -110,7 +110,7 @@ function pgMatchOver() {
   $('stats2').textContent = '';
   $('starsFound').textContent = '';
   $('sub').textContent = '';
-  $('again').hidden = true;
+  $('again').hidden = true; $('endBtn').hidden = true;
   $('continueBtn').hidden = false;
   $('result').hidden = false;
 }

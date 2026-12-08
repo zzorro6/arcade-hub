@@ -22,9 +22,9 @@ function wordTex(text, fill) {
   x.closePath(); x.fill(); x.stroke();
   x.rotate(-0.08);
   let size = 104;
-  x.font = `700 ${size}px Kalam, "Patrick Hand", cursive`;
+  x.font = `700 ${size}px "Segoe UI", "Trebuchet MS", Arial, sans-serif`;
   const w = x.measureText ? x.measureText(text).width : 300;
-  if (w > 380) { size = Math.floor(size * 380 / w); x.font = `700 ${size}px Kalam, "Patrick Hand", cursive`; }
+  if (w > 380) { size = Math.floor(size * 380 / w); x.font = `700 ${size}px "Segoe UI", "Trebuchet MS", Arial, sans-serif`; }
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.lineWidth = 14; x.strokeText(text, 0, 8);
   x.fillStyle = fill; x.fillText(text, 0, 8);

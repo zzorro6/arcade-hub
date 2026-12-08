@@ -122,24 +122,7 @@ function harborGround(x, z) { return Math.hypot(x, z) < SHORE_R ? 0 : SEA_Y; }
   if (towers.length) scene.add(sketch(merge(towers), '#9a6e4a', { sb: '#9a6e4a' }));
   if (acs.length) scene.add(sketch(merge(acs), '#d8d6d0', { sb: '#d2d0ca' }));
 
-  // laundry lines across the main street
-  const CLOTH = ['#e2483d', '#4f86d4', '#f2c14e', '#ffffff', '#7aa557', '#e98a3b'];
-  lots.filter(l => l.x1 > -7 && l.x1 < 0 && Math.random() < 0.7).forEach(L => {
-    const R = lots.find(r => r.x0 > 0 && r.x0 < 7 && r.z0 < L.z1 - 2 && r.z1 > L.z0 + 2);
-    if (!R) return;
-    const y = Math.min(L.h, R.h) - 2.2, z = (Math.max(L.z0, R.z0) + Math.min(L.z1, R.z1)) / 2;
-    if (y < 5) return;
-    const pts = [];
-    for (let k = 0; k < 8; k++) { const t0 = k / 8, t1 = (k + 1) / 8, yy = t => y - 0.6 * Math.sin(Math.PI * t), xx = t => L.x1 + (R.x0 - L.x1) * t; pts.push(xx(t0), yy(t0), z, xx(t1), yy(t1), z); }
-    scene.add(lineSeg(pts, { c: '#5a5048', px: 1.6, op: 1, keep: true }));
-    for (let k = 0; k < 5; k++) {
-      const t = 0.15 + k * 0.17, cw = rnd(0.6, 1.0), ch = rnd(0.8, 1.2);
-      const cl = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch).translate(0, -ch / 2, 0), toonMat(pick(CLOTH), THREE.DoubleSide));
-      cl.position.set(L.x1 + (R.x0 - L.x1) * t, y - 0.6 * Math.sin(Math.PI * t), z);
-      scene.add(cl); harborBobs.push({ g: cl, ph: Math.random() * 6, cloth: true });
-    }
-    obstacles.push({ t: 'seg', a: [L.x1, y - 0.5, z], b: [R.x0, y - 0.5, z], r: 0.75, msg: 'Snagged on a laundry line', stick: true });
-  });
+  // (laundry lines removed for paid matches: thin colored squares caused unfair crashes)
 
   // wind tunnels down some cross streets (on some throws)
   [[CROSS_Z[2], 1], [CROSS_Z[4], -1], [CROSS_Z[6], 1]].forEach(([z, dir]) => {

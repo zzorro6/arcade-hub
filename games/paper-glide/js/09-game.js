@@ -83,7 +83,7 @@ function resetThrow() {
   aimCamera(0);
   input.x = input.y = 0; drag = null;
   const devilsOut = newConditions();
-  $('again').hidden = false; $('continueBtn').hidden = true; $('brRows').innerHTML = '';
+  $('again').hidden = false; $('endBtn').hidden = false; $('continueBtn').hidden = true; $('brRows').innerHTML = '';
   camBase.copy(aimCamPos); camera.position.copy(aimCamPos); camLook.copy(aimCamLook);
   trailCount = 0; trail.visible = false;
   $('result').hidden = true; $('stall').hidden = true; $('tricks').hidden = true;
@@ -384,6 +384,8 @@ function finishArcade(d) {
   $('again').focus({ preventScroll: true });
 }
 $('continueBtn').addEventListener('click', () => pgPost('continue'));
+// "Continue" on a mid-match card ends the match now: submits the best score, then hands off
+$('endBtn').addEventListener('click', () => { if (!PG.over) { pgMatchOver(); } pgPost('continue'); });
 
 /* ---------- result card: running star count for this world, plus a two-tap reset ---------- */
 let resetArmed = 0;
@@ -538,7 +540,7 @@ function drawAimGauge() {
   const deg = -aim.yaw / D2R, na = -Math.PI / 2 + deg * D2R;
   octx.strokeStyle = '#2b4fbf'; octx.lineWidth = 3; octx.lineCap = 'round';
   octx.beginPath(); octx.moveTo(cx, cy); octx.lineTo(cx + Math.cos(na) * (R + 4), cy + Math.sin(na) * (R + 4)); octx.stroke();
-  octx.fillStyle = '#2a2a30'; octx.font = '700 18px Kalam, "Patrick Hand", cursive'; octx.textAlign = 'center';
+  octx.fillStyle = '#2a2a30'; octx.font = '700 18px "Segoe UI", "Trebuchet MS", Arial, sans-serif'; octx.textAlign = 'center';
   const ad = Math.round(Math.abs(deg));
   octx.fillText(ad < 1 ? 'straight' : `${ad}° ${deg > 0 ? 'right' : 'left'}`, cx, cy + 20);
   octx.restore();
@@ -587,7 +589,7 @@ function drawOverlay() {
     octx.fillStyle = '#2b4fbf'; octx.beginPath(); octx.arc(drag.x0, drag.y0, 3, 0, Math.PI * 2); octx.fill();
     octx.fillStyle = '#2b4fbf';
     octx.beginPath(); octx.arc(drag.x, drag.y, 9, 0, Math.PI * 2); octx.fill();
-    octx.font = '700 22px Kalam, "Patrick Hand", cursive'; octx.textAlign = 'center';
+    octx.font = '700 22px "Segoe UI", "Trebuchet MS", Arial, sans-serif'; octx.textAlign = 'center';
     octx.fillText(Math.round(aim.pull * 100) + '%', drag.x, drag.y - 20);
     drawAimGauge();
   } else {

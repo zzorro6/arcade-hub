@@ -11,8 +11,8 @@ function drawChalkboard() {
   x.fillStyle = '#3c5a4c'; x.fillRect(0, 0, W, H);
   for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.04})`; x.fillRect(Math.random() * W, Math.random() * H, 80 + Math.random() * 200, 20 + Math.random() * 40); }
   x.strokeStyle = 'rgba(245,245,235,0.9)'; x.fillStyle = 'rgba(245,245,235,0.9)'; x.lineCap = 'round'; x.lineJoin = 'round';
-  x.font = '700 64px Kalam, "Patrick Hand", cursive'; x.fillText('Paper Planes 101', 60, 95);
-  x.font = '400 40px Kalam, "Patrick Hand", cursive';
+  x.font = '700 64px "Segoe UI", "Trebuchet MS", Arial, sans-serif'; x.fillText('Paper Planes 101', 60, 95);
+  x.font = '400 40px "Segoe UI", "Trebuchet MS", Arial, sans-serif';
   x.fillText('lift  >  weight', 70, 175); x.fillText('distance = ?', 70, 235); x.fillText('no planes in class!', 640, 320);
   x.lineWidth = 4; x.beginPath(); x.moveTo(630, 330); x.lineTo(1000, 335); x.stroke();
   x.lineWidth = 5; x.beginPath(); x.moveTo(560, 170); x.lineTo(690, 120); x.lineTo(610, 210); x.closePath(); x.stroke();
