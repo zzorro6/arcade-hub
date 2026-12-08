@@ -22,6 +22,63 @@ const velocityRunHtmlSource = fs.readFileSync(path.join(__dirname, 'games', 'vel
 const velocityRunCssSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'css', 'style.css'), 'utf8');
 const velocityRunCoreSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'js', 'core.js'), 'utf8');
 const helper = source.slice(source.indexOf('async function requestMatchReveal('), source.indexOf('async function loadLeaderboardForGame('));
+test('shared navigation keeps balance and deposit available across four tabs', () => {
+  const nodes = {};
+  const authSection = { innerHTML: '' };
+  const mainContent = { append: nav => { nodes.nav = nav; } };
+  const callbacks = {};
+  const context = vm.createContext({
+    currentView: 'profile', hubPanel: 'games', currentUser: { cash_balance: 66.05 },
+    authSection, mainContent,
+    document: {
+      body: { classList: { toggle() {} } },
+      querySelectorAll: () => [],
+      getElementById: id => ({ addEventListener: (type, fn) => { callbacks[id] = fn; } }),
+      createElement: () => ({ setAttribute() {}, addEventListener: (type, fn) => { callbacks.nav = fn; } })
+    },
+    openDepositModal: () => { context.deposited = true; },
+    openAuthModal: mode => { context.authMode = mode; },
+    render: () => { context.renders = (context.renders || 0) + 1; },
+    window: { scrollTo() {} }
+  });
+  vm.runInContext(source.slice(source.indexOf('function renderNavigationShell()'), source.indexOf('function renderRewardsScreen()')), context);
+  context.renderNavigationShell();
+  assert.match(authSection.innerHTML, /\$66\.05/);
+  assert.match(authSection.innerHTML, /aria-label="Deposit money"/);
+  assert.doesNotMatch(authSection.innerHTML, /spin|Log out/);
+  assert.equal((nodes.nav.innerHTML.match(/data-tab=/g) || []).length, 4);
+  assert.match(nodes.nav.innerHTML, /Results[\s\S]*Play[\s\S]*Rewards[\s\S]*Account/);
+  callbacks['header-deposit-btn']();
+  assert.equal(context.deposited, true);
+  callbacks.nav({ target: { closest: () => ({ dataset: { tab: 'rewards' } }) } });
+  assert.equal(context.currentView, 'rewards');
+  callbacks.nav({ target: { closest: () => ({ dataset: { tab: 'results' } }) } });
+  assert.equal(context.currentView, 'hub');
+  assert.equal(context.hubPanel, 'results');
+  context.currentUser = null;
+  callbacks.nav({ target: { closest: () => ({ dataset: { tab: 'account' } }) } });
+  assert.equal(context.authMode, 'login');
+});
+
+test('Rewards offers the existing spin and respects eligibility', () => {
+  let onClick;
+  const context = vm.createContext({
+    currentUser: null, mainContent: { innerHTML: '' },
+    getSpinInfo: () => ({ ready: false, formattedRemaining: '2h' }),
+    document: { getElementById: () => ({ addEventListener: (type, fn) => { onClick = fn; } }) },
+    openSpinWheelModal() {}, openAuthModal: mode => { context.authMode = mode; }
+  });
+  vm.runInContext(source.slice(source.indexOf('function renderRewardsScreen()'), source.indexOf('function updateBalanceDisplay()')), context);
+  context.renderRewardsScreen();
+  assert.match(context.mainContent.innerHTML, /Sign in to spin/);
+  onClick();
+  assert.equal(context.authMode, 'login');
+  context.currentUser = {};
+  context.renderRewardsScreen();
+  assert.match(context.mainContent.innerHTML, /Next spin in 2h/);
+  assert.match(context.mainContent.innerHTML, /class="btn" disabled/);
+});
+
 const matchId = '10000000-0000-4000-8000-000000000001';
 const userId = '20000000-0000-4000-8000-000000000002';
 const receipt = (overrides = {}) => ({ match_id: matchId, player_id: userId, outcome: 'won', payout_amount: 1.7, currency: 'CASH', credited_now: true, ...overrides });

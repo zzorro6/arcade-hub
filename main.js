@@ -1130,6 +1130,45 @@ function render() {
   document.body.classList.remove('immersive-play');
   renderAuth();
   renderMain();
+  renderNavigationShell();
+}
+
+function renderNavigationShell() {
+  document.body.classList.toggle('account-view', currentView === 'profile');
+  document.body.classList.toggle('rewards-view', currentView === 'rewards');
+  document.querySelectorAll('.mobile-bottom-nav').forEach(nav => nav.remove());
+  if (currentUser) {
+    authSection.innerHTML = `<div class="wallet-chip"><span id="cash-balance-header">$${Number(currentUser.cash_balance ?? 0).toFixed(2)}</span><button id="header-deposit-btn" aria-label="Deposit money">+</button></div>`;
+    document.getElementById('header-deposit-btn').addEventListener('click', openDepositModal);
+  }
+  if (currentView === 'game') return;
+  const active = currentView === 'profile' ? 'account' : currentView === 'rewards' ? 'rewards' : hubPanel === 'results' ? 'results' : 'games';
+  const icons = {
+    results: '<path d="M6 3h12v18H6zM9 7h6M9 11h6M9 15h4"/>',
+    games: '<path d="M7 7h10c3 0 5 10 3 11-2 2-4-2-5-2H9c-1 0-3 4-5 2C2 17 4 7 7 7zM8 10v4M6 12h4M16 11h.01M18 13h.01"/>',
+    rewards: '<path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C3 8 6-1 12 8c6-9 9 0 0 0z"/>',
+    account: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'
+  };
+  const nav = document.createElement('nav');
+  nav.className = 'hub-navigation mobile-bottom-nav';
+  nav.setAttribute('aria-label', 'Primary navigation');
+  nav.innerHTML = [['results', 'Results'], ['games', 'Play'], ['rewards', 'Rewards'], ['account', 'Account']].map(([key, label]) => `<button class="mobile-nav-item ${active === key ? 'active' : ''}" data-tab="${key}" ${active === key ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${icons[key]}</svg><span>${label}</span></button>`).join('');
+  mainContent.append(nav);
+  nav.addEventListener('click', event => {
+    const tab = event.target.closest('[data-tab]')?.dataset.tab;
+    if (!tab) return;
+    if (tab === 'account' && !currentUser) { openAuthModal('login'); return; }
+    currentView = tab === 'account' ? 'profile' : tab === 'rewards' ? 'rewards' : 'hub';
+    if (currentView === 'hub') hubPanel = tab;
+    render();
+    window.scrollTo(0, 0);
+  });
+}
+
+function renderRewardsScreen() {
+  const spin = currentUser ? getSpinInfo(currentUser) : null;
+  mainContent.innerHTML = `<div class="rewards-page"><header class="page-heading"><span class="page-eyebrow">A little extra</span><h1>Rewards</h1><p>Make more of every visit.</p></header><section class="reward-feature card"><div class="reward-emblem" aria-hidden="true">✦</div><span class="page-eyebrow">Daily reward</span><h2>Your daily spin</h2><p>Spin the wheel for a chance to win up to <strong>$0.50</strong>.</p><div class="reward-availability">${spin ? spin.ready ? 'Your free spin is ready' : `Next spin in ${spin.formattedRemaining}` : 'Sign in to claim your free spin'}</div><button id="rewards-spin-btn" class="btn" ${spin && !spin.ready ? 'disabled' : ''}>${spin ? 'Spin the wheel' : 'Sign in to spin'}</button></section></div>`;
+  document.getElementById('rewards-spin-btn').addEventListener('click', () => currentUser ? openSpinWheelModal() : openAuthModal('login'));
 }
 
 // Update just the balance display without full re-render
@@ -1271,6 +1310,8 @@ function renderMain() {
     renderGameScreen();
   } else if (currentView === "profile") {
     renderProfileScreen();
+  } else if (currentView === "rewards") {
+    renderRewardsScreen();
   }
 }
 
@@ -1286,10 +1327,12 @@ function renderProfileScreen() {
     <section class="card" style="margin-bottom:1rem;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
         <div>
-          <h2 class="section-title">Profile</h2>
-          <p class="small-text">Account details and basic activity for @${currentUser.username}.</p>
+          <span class="page-eyebrow">Your space</span>
+          <h2 class="section-title">Account</h2>
+          <p class="small-text">@${currentUser.username}</p>
+          ${isAdmin() ? '<a href="admin.html" class="account-admin-link">Open admin panel</a>' : ''}
         </div>
-        <button id="back-to-hub-from-profile" class="btn btn-secondary">Back to games</button>
+        <button id="profile-logout" class="btn btn-secondary">Log out</button>
       </div>
     </section>
 
@@ -1304,13 +1347,12 @@ function renderProfileScreen() {
       <div class="small-text" style="margin-top:0.25rem;">
         <strong>Cash balance:</strong> $<span id="cash-balance">${Number(currentUser.cash_balance ?? 0).toFixed(2)}</span>
         <button id="cash-deposit-btn" class="btn btn-secondary" style="margin-left:0.5rem;padding:0.15rem 0.5rem;font-size:0.75rem;">Deposit</button>
+        <button id="account-balance-refresh" class="btn btn-secondary" style="margin-left:0.5rem;padding:0.15rem 0.5rem;font-size:0.75rem;">Refresh</button>
       </div>
       <div class="small-text" style="margin-top:0.25rem;">
         <strong>KYC status:</strong> ${currentUser.kyc_status || "unverified"}
       </div>
-      <div class="small-text" style="margin-top:0.25rem;">
-        <strong>Free spin status:</strong> ${getSpinInfo(currentUser).ready ? "Ready now" : `Next in ${getSpinInfo(currentUser).formattedRemaining}`}
-      </div>
+
     </section>
 
     <section class="card" style="margin-bottom:0.75rem;">
@@ -1381,17 +1423,14 @@ function renderProfileScreen() {
 
     <section class="card">
       <h3 class="section-title">Wager activity</h3>
-      <p class="small-text" style="margin-top:0.5rem;">Use the "+ Wagered games" panel on the home screen to see your recent wagers. A richer breakdown will be added to this profile page later.</p>
+      <p class="small-text" style="margin-top:0.5rem;">Your scores, payouts and tournament history are available in the Results tab.</p>
     </section>
   `;
 
-  const backBtn = document.getElementById("back-to-hub-from-profile");
-  if (backBtn) {
-    backBtn.addEventListener("click", () => {
-      currentView = "hub";
-      render();
-    });
-  }
+  document.getElementById('profile-logout')?.addEventListener('click', handleLogout);
+  document.getElementById('account-balance-refresh')?.addEventListener('click', () => {
+    loadCurrentUser().catch(err => console.error('Failed to refresh balance', err));
+  });
 
   const changeEmailForm = document.getElementById("change-email-form");
   if (changeEmailForm) {
@@ -1689,8 +1728,8 @@ function syncHubPanel() {
   else stopResultsWatch();
   document.getElementById('hub-games')?.classList.toggle('mobile-panel-hidden', results);
   document.getElementById('wagers-card')?.classList.toggle('mobile-panel-active', results);
-  document.querySelectorAll('[data-mobile-target]').forEach((button) => {
-    button.classList.toggle('active', button.dataset.mobileTarget === hubPanel);
+  document.querySelectorAll('[data-tab]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.tab === hubPanel);
   });
 }
 
@@ -1705,11 +1744,6 @@ function renderHub() {
   };
 
   mainContent.innerHTML = `
-    <nav class="hub-navigation mobile-bottom-nav" aria-label="Primary navigation">
-      <button class="mobile-nav-item" data-mobile-target="results"><span class="mobile-nav-icon">▤</span><span>Results</span></button>
-      <button class="mobile-nav-item active" data-mobile-target="games"><span class="mobile-nav-icon">◆</span><span>Play</span></button>
-      <button class="mobile-nav-item" data-mobile-target="account"><span class="mobile-nav-icon">●</span><span>Account</span></button>
-    </nav>
     <section class="card hub-intro">
       <div class="badge">Skill arcade</div>
       <h2 class="section-title">Pick a game. Set a score. Win.</h2>
@@ -1770,7 +1804,7 @@ function renderHub() {
             <button id="wagers-filter-today" class="btn btn-secondary" style="padding:0.2rem 0.7rem;">Today</button>
           </div>
           <button id="wagers-refresh" class="btn btn-secondary" style="padding:0.25rem 0.7rem;font-size:0.75rem;">Refresh</button>
-          <button id="results-back-to-games" class="btn btn-secondary results-home">Back to games</button>
+
         </div>
       </div>
       <div id="wagers-content" class="small-text" style="margin-top:0.35rem; max-height: 220px; overflow-y: auto;">${
@@ -1792,30 +1826,7 @@ function renderHub() {
     });
   });
 
-  document.querySelectorAll("[data-mobile-target]").forEach((navBtn) => {
-    navBtn.addEventListener("click", () => {
-      const target = navBtn.getAttribute("data-mobile-target");
-      hubPanel = target === 'results' ? 'results' : 'games';
-      syncHubPanel();
-      if (target === "account") {
-        if (!currentUser) {
-          openAuthModal("login");
-          return;
-        }
-        currentView = "profile";
-        render();
-        return;
-      }
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
-  });
-
   syncHubPanel();
-  document.getElementById('results-back-to-games')?.addEventListener('click', () => {
-    hubPanel = 'games';
-    syncHubPanel();
-    window.scrollTo(0, 0);
-  });
 
   document.querySelectorAll("[data-game-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -8449,7 +8460,7 @@ void loadCurrentUser().finally(() => {
 // Collapse the account card to just the balance once the page scrolls.
 const topbarEl = document.querySelector(".topbar");
 if (topbarEl) {
-  const syncTopbar = () => topbarEl.classList.toggle("topbar--compact", window.scrollY > 70 && window.innerWidth <= 820);
+  const syncTopbar = () => topbarEl.classList.remove("topbar--compact");
   window.addEventListener("scroll", syncTopbar, { passive: true });
   window.addEventListener("resize", syncTopbar);
   syncTopbar();
