@@ -2165,6 +2165,7 @@ function unlockGameArea() {
     warning.className = [proGolfState, primeShotState, killTheBirdState, paperGlideState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((state) => state?.inWager) ? 'play-warning-active' : '';
     warning.textContent = 'Do not close or refresh during the match. Active rounds cannot be rejoined; your latest saved score may be submitted when time expires.';
     shell?.append(warning);
+    setTimeout(() => warning.classList.add('play-warning-hide'), 6000);
   }
   document.querySelectorAll('[data-game-host]').forEach((host) => { host.hidden = false; });
   const iframe = document.querySelector("#game-root iframe[data-locked-src]");
