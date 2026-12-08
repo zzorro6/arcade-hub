@@ -2418,3 +2418,65 @@ body.account-view #profile-logout { white-space: nowrap; }
 @media (min-width: 900px) {
   body .hub-navigation.mobile-bottom-nav { padding-inline: calc((100vw - 720px) / 2); }
 }
+@media (orientation: landscape) and (max-height: 600px) {
+  body:not(.game-view) #app {
+    width: 100%; max-width: 1100px; margin-inline: auto;
+    padding: calc(env(safe-area-inset-top, 0px) + 64px) max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 66px) max(20px, env(safe-area-inset-left, 0px));
+  }
+  body:not(.immersive-play) .topbar { top: calc(env(safe-area-inset-top, 0px) + 6px); right: max(16px, env(safe-area-inset-right, 0px)); }
+  body .topbar .wallet-chip { font-size: 15px; gap: 8px; padding: 4px 4px 4px 12px; }
+  body .hub-navigation.mobile-bottom-nav { padding: 3px max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 3px) max(20px, env(safe-area-inset-left, 0px)); }
+  body .hub-navigation .mobile-nav-item { flex-direction: row; min-height: 44px; gap: 9px; font-size: 12px; }
+  body .hub-navigation .mobile-nav-item svg { width: 20px; height: 20px; }
+  .hub-intro { display: none !important; }
+  .hub-category-bar { margin: 0 0 12px; gap: 6px; }
+  .hub-category { min-width: 64px; min-height: 36px; padding: 6px 14px; font-size: 12px; }
+  .hub-section-heading { margin-bottom: 10px; }
+  .hub-section-heading .section-title { font-size: 18px; }
+  .hub-game-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .hub-game-grid .game-card, .hub-game-grid .game-card-media { border-radius: 14px; }
+  .hub-game-grid .game-card-media { aspect-ratio: 1.55; }
+  .hub-game-grid .game-card-overlay { padding: 26px 10px 10px; }
+  .hub-game-grid .game-card-overlay .game-title { font-size: 15px; }
+  .hub-game-grid .game-card-art span { font-size: 22px; }
+  .hub-game-grid .game-ribbon { display: none; }
+  .hub-game-grid .game-live-badge { top: 7px; right: 7px; padding: 4px 6px; font-size: 9px; }
+  .hub-game-grid .game-card-cta { font-size: 9px; }
+  body.results-view #wagers-card { padding: 16px; border-radius: 18px; }
+  body.results-view #wagers-card .section-title { font-size: 21px; }
+  body.results-view #wagers-content { margin-top: 12px !important; gap: 8px; }
+  body.results-view .wager-row { padding: 12px 14px; gap: 12px; }
+  body.results-view .wager-title { font-size: 14px; }
+  body.results-view .wager-meta { font-size: 11px; }
+  body.results-view .wager-amount { font-size: 16px; }
+  body.account-view #main-content > .card { padding: 16px 20px; margin-bottom: 12px !important; border-radius: 16px; }
+  body.account-view #main-content > .card:first-child { padding: 16px 20px; }
+  body.account-view #main-content > .card:first-child .section-title { font-size: 24px; margin-bottom: 4px; }
+  body.account-view #main-content > .card .section-title { font-size: 18px; margin-bottom: 6px; }
+  body.account-view #main-content > .card .small-text { font-size: 12px; line-height: 1.5; }
+  body.account-view #main-content > .card:nth-child(2) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  body.account-view #main-content > .card:nth-child(2) .section-title { grid-column: 1 / -1; }
+  body.account-view #main-content > .card:nth-child(2) > .small-text { padding: 8px 0; }
+  body.account-view .page-eyebrow { margin-bottom: 4px; }
+  body.account-view .account-admin-link { margin-top: 6px; }
+  body.account-view #main-content > .card:nth-child(3) > div { flex-wrap: nowrap !important; gap: 20px !important; }
+  body.account-view #main-content > .card:nth-child(3) > div > div { flex: 1 1 0 !important; min-width: 0; padding: 0 !important; border: 0 !important; }
+  body.account-view .auth-forms { gap: 8px; }
+  body.account-view .auth-forms input { min-height: 44px; height: 44px; font-size: 14px; }
+  body.account-view .auth-label { font-size: 10px; }
+  body.account-view .auth-forms .btn { min-height: 44px; padding: 8px 14px; font-size: 13px; }
+  .rewards-page { max-width: 760px; }
+  .page-heading { margin: 0 0 12px; }
+  .page-heading .page-eyebrow, .page-heading p { display: none; }
+  .page-heading h1 { font-size: 24px; margin: 0; }
+  .reward-feature.card { position: relative; padding: 16px 20px 16px 96px; border-radius: 18px; text-align: left; }
+  .reward-emblem { position: absolute; top: 18px; left: 18px; width: 56px; height: 56px; margin: 0; border-radius: 16px; font-size: 30px; }
+  .reward-feature .page-eyebrow { margin-bottom: 4px; }
+  .reward-feature h2 { font-size: 22px; margin: 0 0 6px; }
+  .reward-feature p { margin: 0; font-size: 13px; }
+  .reward-availability { margin: 10px 0; font-size: 12px; }
+  .reward-feature .btn { min-height: 44px; padding: 8px 20px; font-size: 13px; }
+}
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 740px) {
+  .hub-game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

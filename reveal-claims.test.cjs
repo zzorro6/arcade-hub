@@ -22,6 +22,19 @@ const velocityRunHtmlSource = fs.readFileSync(path.join(__dirname, 'games', 'vel
 const velocityRunCssSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'css', 'style.css'), 'utf8');
 const velocityRunCoreSource = fs.readFileSync(path.join(__dirname, 'games', 'velocity-run', 'railrunner', 'js', 'core.js'), 'utf8');
 const helper = source.slice(source.indexOf('async function requestMatchReveal('), source.indexOf('async function loadLeaderboardForGame('));
+test('Street Drift converts the speed readout from km/h to mph', () => {
+  const hud = fs.readFileSync(path.join(__dirname, 'games', 'rainline', 'src', 'hud', 'hud.ts'), 'utf8');
+  const assignment = hud.match(/speed\.textContent = [^;]+;/)?.[0];
+  assert.ok(assignment);
+  assert.match(hud, /make\('div', 'label', 'mph'\)/);
+  for (const [speedKmh, mph] of [[0, '0'], [1.609344, '1'], [96.56064, '60'], [160.9344, '100'], [28, '17']]) {
+    const context = vm.createContext({ speed: { textContent: '' }, view: { speedKmh } });
+    vm.runInContext(assignment, context);
+    assert.equal(context.speed.textContent, mph);
+    assert.equal(context.view.speedKmh, speedKmh);
+  }
+});
+
 test('shared navigation keeps balance and deposit available across four tabs', () => {
   const nodes = {};
   const authSection = { innerHTML: '' };

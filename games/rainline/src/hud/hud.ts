@@ -151,7 +151,7 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
   const speedRow = make('div', 'row');
   const gear = createSwapText('gear', '1');
   const speed = make('div', 'speed', '0');
-  speedRow.append(gear.element, speed, make('div', 'label', 'km/h'));
+  speedRow.append(gear.element, speed, make('div', 'label', 'mph'));
   const rpmBar = make('div', 'bar rpm'), rpmFill = make('i', '');
   rpmBar.append(rpmFill);
   const boostBar = make('div', 'bar boost'), boostFill = make('i', '');
@@ -213,7 +213,7 @@ export function createHud(root: HTMLElement, tracks: HudTracks): Hud {
       textDue -= dt;
       if (textDue > 0) return;
       textDue = TEXT_SECONDS;
-      speed.textContent = String(Math.round(view.speedKmh));
+      speed.textContent = String(Math.round(view.speedKmh / 1.609344));
       gear.set(view.reversing ? 'R' : String(view.gear + 1));
       boostBar.classList.toggle('firing', view.boosting);
       lapNumber.set(String(Math.max(1, view.lap)));
