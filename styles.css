@@ -2480,3 +2480,40 @@ body.account-view #profile-logout { white-space: nowrap; }
 @media (orientation: landscape) and (max-height: 600px) and (max-width: 740px) {
   .hub-game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+body.game-view .game-shell:not(.game-started) .lobby-practice { width: 100%; min-height: 44px; }
+@media (orientation: landscape) and (max-height: 600px) {
+  body.game-view:not(.immersive-play) #app { box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 62px) max(16px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  body.game-view:not(.immersive-play) .topbar { position: fixed; margin: 0; }
+  body.game-view:not(.immersive-play) #main-content { align-items: stretch; }
+  body.game-view .game-shell:not(.game-started) { box-sizing: border-box; width: min(100%, 980px); max-height: 100%; padding: 16px; border-radius: 18px; overflow-y: auto; overscroll-behavior: contain; }
+  body.game-view .game-shell:not(.game-started) > * { flex-shrink: 0; }
+  body.game-view .game-shell:not(.game-started) .game-shell-header { flex-direction: row; justify-content: space-between; align-items: center; text-align: left; gap: 12px; }
+  body.game-view .game-shell:not(.game-started) .game-shell-header-main { align-items: flex-start; }
+  body.game-view .game-shell:not(.game-started) .game-shell-header-main > .small-text { display: none; }
+  body.game-view .game-shell:not(.game-started) .game-shell-title-row { justify-content: flex-start; }
+  body.game-view .game-shell:not(.game-started) .game-shell-title-row .section-title { margin: 0; font-size: 22px; }
+  body.game-view .game-shell:not(.game-started) .game-shell-header-actions { width: auto; flex: none; margin: 0; }
+  body.game-view .game-shell:not(.game-started) .game-shell-header-actions .btn { min-height: 44px; padding: 8px 14px; font-size: 12px; }
+  body.game-view .game-shell:not(.game-started) > .tagline { margin: 8px 0 12px; text-align: left; font-size: 12px; line-height: 1.4; }
+  body.game-view:not(.immersive-play) .game-shell:not(.game-started) #game-root { overflow: visible; flex: none; }
+  body.game-view .game-shell:not(.game-started) .germs-layout { display: grid; grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.1fr); gap: 12px; align-items: start; }
+  body.game-view .game-shell:not(.game-started) .germs-top { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 14px; border: 1px solid #ffffff10; border-radius: 14px; background: #0b1629; min-width: 0; }
+  body.game-view .game-shell:not(.game-started) .germs-top > * { flex: none; width: auto; max-width: none; min-width: 0; margin: 0; }
+  body.game-view .game-shell:not(.game-started) .germs-top > .small-text,
+  body.game-view .game-shell:not(.game-started) .germs-top > .chicken-score { display: none; }
+  body.game-view .game-shell:not(.game-started) [id$='-cash-controls'] { order: 0; display: grid; gap: 6px; }
+  body.game-view .game-shell:not(.game-started) .bet-controls,
+  body.game-view .game-shell:not(.game-started) .bet-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; }
+  body.game-view .game-shell:not(.game-started) .bet-btn { flex: none; width: 44px; height: 44px; border-radius: 12px; font-size: 20px; }
+  body.game-view .game-shell:not(.game-started) .bet-label { font-size: 14px; font-weight: 700; }
+  body.game-view .game-shell:not(.game-started) [id$='-cash-payout'] { text-align: center; color: #7de3be; font-size: 12px; }
+  body.game-view .game-shell:not(.game-started) [id$='-wager'] { order: 1; display: block; box-sizing: border-box; min-height: 44px; margin: 2px 0 0; padding: 10px 12px; font-size: 14px; }
+  body.game-view .game-shell:not(.game-started) .lobby-practice { order: 2; box-sizing: border-box; padding: 10px 12px; font-size: 13px; }
+  body.game-view .game-shell:not(.game-started) [data-leaderboard-card] { min-width: 0; box-sizing: border-box; margin: 0 !important; padding: 14px; border: 1px solid #ffffff10; border-radius: 14px; }
+  body.game-view .game-shell:not(.game-started) [data-leaderboard-card] .section-title { font-size: 15px; }
+  body.game-view .game-shell:not(.game-started) [id$='-leaderboard-refresh'] { min-height: 36px; padding: 6px 10px !important; }
+  body.game-view .game-shell:not(.game-started) [id$='-leaderboard'] { max-height: none !important; overflow: visible !important; font-size: 12px; }
+  body.game-view .game-shell:not(.game-started) .germs-layout > .small-text:not([id$='-wager-result']) { display: none; }
+  body.game-view .game-shell:not(.game-started) [id$='-wager-result'] { grid-column: 1 / -1; }
+  body.game-view .game-shell:not(.game-started) [id$='-wager-result']:empty { display: none; }
+}

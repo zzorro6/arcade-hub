@@ -2186,6 +2186,25 @@ function unlockGameArea() {
   }
 }
 
+function prepareGameLobby() {
+  const root = document.getElementById('game-root');
+  const top = root?.querySelector('.germs-top');
+  const practice = document.getElementById('game-practice');
+  const wager = top?.querySelector('[id$="-wager"]');
+  if (!top || !wager) return;
+  if (practice) { practice.classList.add('lobby-practice'); top.append(practice); }
+  const leaderboard = root.querySelector('[id$="-leaderboard"]');
+  if (leaderboard && !leaderboard.closest('[data-leaderboard-card]')) {
+    const heading = leaderboard.previousElementSibling;
+    const card = document.createElement('section');
+    card.className = 'card';
+    card.dataset.leaderboardCard = 'true';
+    top.after(card);
+    if (heading?.querySelector('[id$="-leaderboard-refresh"]')) card.append(heading);
+    card.append(leaderboard);
+  }
+}
+
 function renderGameScreen() {
   const game = gameCards.find((g) => g.id === currentGameId);
   if (!game) {
@@ -2271,8 +2290,10 @@ function renderGameScreen() {
   // The game stays locked behind an overlay until the player picks Start
   // Tournament (any *-wager button) or Practice — no free preview play.
   const inWager = [proGolfState, primeShotState, killTheBirdState, paperGlideState, midnightBowlingState, velocityRunState, rainlineState, nightShiftState].some((s) => s?.inWager);
-  if (!inWager) lockGameArea();
-  else unlockGameArea();
+  if (!inWager) {
+    prepareGameLobby();
+    lockGameArea();
+  } else unlockGameArea();
   shell.addEventListener("click", async (e) => {
     if (!e.target?.id?.endsWith('-wager')) return;
     await new Promise((resolve) => setTimeout(resolve, 0));
