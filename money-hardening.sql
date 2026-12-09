@@ -507,8 +507,9 @@ BEGIN
   v_participants := (v_match.player1_id IS NOT NULL)::int + (v_match.player2_id IS NOT NULL)::int + (v_match.player3_id IS NOT NULL)::int;
   IF v_match.status <> 'complete'
      AND v_participants < COALESCE(v_match.max_players, 2)
-     AND COALESCE(v_match.created_at, now()) <= now() - interval '10 minutes' THEN
-    -- An unfilled match can never resolve, so release the waiting player's entry.
+     AND COALESCE(v_match.created_at, now()) <= now() - interval '24 hours' THEN
+    -- An unfilled match can never resolve. Keep entries open for matching all
+    -- day, then release the waiting player's entry once it is clearly stale.
     PERFORM public._match_refund_all(p_match_id);
     UPDATE public.matches SET status = 'cancelled', refunded_at = COALESCE(refunded_at, now()) WHERE id = p_match_id;
     SELECT * INTO v_match FROM public.matches WHERE id = p_match_id;

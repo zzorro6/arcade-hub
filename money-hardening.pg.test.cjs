@@ -121,7 +121,7 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     const pendingId = '50000000-0000-4000-8000-000000000001';
     const tiedId = '50000000-0000-4000-8000-000000000002';
     await query(`INSERT INTO public.matches(id,game_id,status,player1_id,max_players,currency,wager,created_at)
-      VALUES($1,'review-game','open',$2,2,'COIN',100,now()-interval '1 hour')`, [pendingId, winner]);
+      VALUES($1,'review-game','open',$2,2,'COIN',100,now()-interval '25 hours')`, [pendingId, winner]);
     const pendingBefore = await balance(winner);
     const [swept] = await as(winner, 'authenticated', () => query('SELECT public.rpc_sweep_match($1) AS result', [pendingId]));
     assert.equal(swept.result.cancelled, true);
@@ -129,6 +129,15 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal(pending.status, 'cancelled');
     assert.ok(pending.refunded_at);
     assert.equal((await balance(winner)).coins, pendingBefore.coins + 100);
+
+    // A recently opened match keeps waiting for an opponent.
+    const freshId = '50000000-0000-4000-8000-000000000003';
+    await query(`INSERT INTO public.matches(id,game_id,status,player1_id,max_players,currency,wager,created_at)
+      VALUES($1,'review-game','open',$2,2,'COIN',100,now()-interval '1 hour')`, [freshId, loser]);
+    await as(loser, 'authenticated', () => query('SELECT public.rpc_sweep_match($1)', [freshId]));
+    const [fresh] = await query('SELECT status,refunded_at FROM public.matches WHERE id=$1', [freshId]);
+    assert.equal(fresh.status, 'open');
+    assert.equal(fresh.refunded_at, null);
 
     await query(`INSERT INTO public.matches(id,game_id,status,player1_id,player2_id,player1_score,player2_score,max_players,currency,wager)
       VALUES($1,'review-game','complete',$2,$3,100,100,2,'COIN',100)`, [tiedId, winner, loser]);
