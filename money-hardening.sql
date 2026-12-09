@@ -438,6 +438,12 @@ BEGIN
   IF v_match.status = 'cancelled' OR v_match.refunded_at IS NOT NULL THEN
     RAISE EXCEPTION 'This match was cancelled and refunded' USING ERRCODE='22023';
   END IF;
+  IF (v_match.game_id = 'midnight-bowling' AND p_score > 400)
+     OR (v_match.game_id = 'pro-golf' AND p_score > 50000)
+     OR (v_match.game_id IN ('prime-shot','kill-the-bird','paper-glide') AND p_score > 200000)
+     OR (v_match.game_id IN ('velocity-run','rainline') AND p_score > 1000000) THEN
+    RAISE EXCEPTION 'Score exceeds the maximum possible for this game' USING ERRCODE='22023';
+  END IF;
 
   PERFORM set_config('arcade.allow_match_write', 'on', true);
   IF p_player_slot = 'player1' THEN
@@ -500,6 +506,15 @@ BEGIN
   PERFORM set_config('arcade.allow_match_write', 'on', true);
   v_participants := (v_match.player1_id IS NOT NULL)::int + (v_match.player2_id IS NOT NULL)::int + (v_match.player3_id IS NOT NULL)::int;
   IF v_match.status <> 'complete'
+     AND v_participants < COALESCE(v_match.max_players, 2)
+     AND COALESCE(v_match.created_at, now()) <= now() - interval '10 minutes' THEN
+    -- An unfilled match can never resolve, so release the waiting player's entry.
+    PERFORM public._match_refund_all(p_match_id);
+    UPDATE public.matches SET status = 'cancelled', refunded_at = COALESCE(refunded_at, now()) WHERE id = p_match_id;
+    SELECT * INTO v_match FROM public.matches WHERE id = p_match_id;
+    RETURN jsonb_build_object('match', to_jsonb(v_match), 'cancelled', true);
+  END IF;
+  IF v_match.status <> 'complete'
      AND v_participants >= COALESCE(v_match.max_players, 2)
      AND public._match_deadlines_expired(v_match) THEN
     v_winner := public._match_top_winner(v_match);
@@ -534,12 +549,23 @@ BEGIN
     RAISE EXCEPTION 'Only participants can reveal this match' USING ERRCODE='42501';
   END IF;
   IF v_match.status IS DISTINCT FROM 'complete' THEN RAISE EXCEPTION 'This match is not complete yet'; END IF;
-  IF v_match.refunded_at IS NOT NULL THEN RAISE EXCEPTION 'Refunded matches cannot be revealed' USING ERRCODE='22023'; END IF;
+  IF v_match.refunded_at IS NOT NULL AND v_match.winner_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Refunded matches cannot be revealed' USING ERRCODE='22023';
+  END IF;
   SELECT * INTO v_reveal FROM public.match_reveals WHERE match_id = p_match_id AND player_id = v_user;
   IF FOUND THEN RETURN to_jsonb(v_reveal) || jsonb_build_object('already_revealed', true, 'credited_now', false); END IF;
   v_entry := CASE WHEN v_match.currency = 'CASH' THEN v_match.cash_entry ELSE v_match.wager END;
   IF v_match.currency NOT IN ('CASH','COIN') OR v_entry IS NULL OR v_entry <= 0 THEN RAISE EXCEPTION 'Invalid entry amount'; END IF;
-  IF v_match.winner_id IS NULL THEN RAISE EXCEPTION 'No winning payout to reveal. Refunds are handled separately.'; END IF;
+  IF v_match.winner_id IS NULL THEN
+    -- Tie or abandoned result: refund every entry once, then record the
+    -- outcome so both players see a resolved result instead of an error.
+    v_paid := v_match.refunded_at IS NULL;
+    PERFORM public._match_refund_all(p_match_id);
+    INSERT INTO public.match_reveals (match_id, player_id, outcome, payout_amount, currency, credited_now)
+    VALUES (p_match_id, v_user, 'refunded', v_entry, v_match.currency, v_paid)
+    RETURNING * INTO v_reveal;
+    RETURN to_jsonb(v_reveal) || jsonb_build_object('already_revealed', false);
+  END IF;
   IF v_match.winner_id IS DISTINCT FROM v_match.player1_id AND v_match.winner_id IS DISTINCT FROM v_match.player2_id
      AND v_match.winner_id IS DISTINCT FROM v_match.player3_id THEN RAISE EXCEPTION 'Invalid match winner'; END IF;
   v_count := COALESCE(v_match.max_players,2);

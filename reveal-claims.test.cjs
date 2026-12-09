@@ -215,17 +215,24 @@ test('results watcher stops after navigation or cancellation', async () => {
   }
 });
 
-test('unfilled matches stay pending and completed ties require review instead of automatic refunds', () => {
+test('unfilled matches and completed ties refund entries server-side', () => {
   assert.match(source, /refunded_at/);
   assert.match(source, /seats >= \(m\.max_players \|\| 2\)/);
-  assert.match(source, /!stale\) continue/);
   assert.match(source, /Needs review/);
   assert.match(source, /Pending opponent/);
   assert.match(moneySql, /status LIKE 'fin:%'/);
   const submitBlock = moneySql.slice(moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_submit_match_score'), moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_sweep_match'));
   const sweepBlock = moneySql.slice(moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_sweep_match'), moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_reveal_match'));
+  const revealBlock = moneySql.slice(moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_reveal_match'), moneySql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_grant_signup_bonus'));
   assert.doesNotMatch(submitBlock, /_match_refund_all/);
-  assert.doesNotMatch(sweepBlock, /_match_refund_all/);
+  // Sweep refunds a lone player after ten minutes waiting for an opponent.
+  assert.match(sweepBlock, /v_participants < COALESCE\(v_match\.max_players, 2\)/);
+  assert.match(sweepBlock, /_match_refund_all/);
+  assert.match(sweepBlock, /status = 'cancelled'/);
+  // Reveal refunds tied and otherwise unwinnable completed matches.
+  assert.match(revealBlock, /v_match\.winner_id IS NULL/);
+  assert.match(revealBlock, /_match_refund_all/);
+  assert.match(revealBlock, /'refunded', v_entry/);
 });
 
 test('paid golf shows a ten-minute timer and submits the latest score on expiry', () => {
@@ -366,7 +373,7 @@ test('Kill the Bird uses a seeded 90-second paid flow and Continue handoff', () 
   assert.match(source, /timeoutMs: KILL_THE_BIRD_MATCH_TIMEOUT_MS/);
   assert.match(adminSource, /'kill-the-bird': 'Marsh Hunt'/);
   assert.match(moneySql, /'prime-shot','kill-the-bird','paper-glide','midnight-bowling'/);
-  assert.equal((moneySql.match(/'kill-the-bird'/g) || []).length, 1);
+  assert.ok((moneySql.match(/'kill-the-bird'/g) || []).length >= 1);
 });
 
 test('Paper Glide uses a seeded throw duel with an exact score breakdown', () => {
@@ -407,7 +414,7 @@ test('Paper Glide uses a seeded throw duel with an exact score breakdown', () =>
   assert.doesNotMatch(paperGlideSource, /fonts\.googleapis\.com/);
   assert.match(adminSource, /'paper-glide': 'Paper Glide'/);
   assert.match(moneySql, /'kill-the-bird','paper-glide','midnight-bowling'/);
-  assert.equal((moneySql.match(/'paper-glide'/g) || []).length, 1);
+  assert.ok((moneySql.match(/'paper-glide'/g) || []).length >= 1);
 });
 
 test('Midnight Bowling uses a seeded 90-second paid flow and Continue handoff', () => {

@@ -117,15 +117,18 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     assert.equal(refund.count, 1);
   });
 
-  await t.test('unfilled matches stay pending and tied matches require review', async () => {
+  await t.test('unfilled matches refund the waiting player and ties refund both entries', async () => {
     const pendingId = '50000000-0000-4000-8000-000000000001';
     const tiedId = '50000000-0000-4000-8000-000000000002';
     await query(`INSERT INTO public.matches(id,game_id,status,player1_id,max_players,currency,wager,created_at)
       VALUES($1,'review-game','open',$2,2,'COIN',100,now()-interval '1 hour')`, [pendingId, winner]);
-    await as(winner, 'authenticated', () => query('SELECT public.rpc_sweep_match($1)', [pendingId]));
+    const pendingBefore = await balance(winner);
+    const [swept] = await as(winner, 'authenticated', () => query('SELECT public.rpc_sweep_match($1) AS result', [pendingId]));
+    assert.equal(swept.result.cancelled, true);
     const [pending] = await query('SELECT status,refunded_at FROM public.matches WHERE id=$1', [pendingId]);
-    assert.equal(pending.status, 'open');
-    assert.equal(pending.refunded_at, null);
+    assert.equal(pending.status, 'cancelled');
+    assert.ok(pending.refunded_at);
+    assert.equal((await balance(winner)).coins, pendingBefore.coins + 100);
 
     await query(`INSERT INTO public.matches(id,game_id,status,player1_id,player2_id,player1_score,player2_score,max_players,currency,wager)
       VALUES($1,'review-game','complete',$2,$3,100,100,2,'COIN',100)`, [tiedId, winner, loser]);
@@ -133,9 +136,17 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     const [tied] = await query('SELECT status,winner_id,refunded_at FROM public.matches WHERE id=$1', [tiedId]);
     assert.equal(tied.status, 'complete');
     assert.equal(tied.winner_id, null);
-    assert.equal(tied.refunded_at, null);
-    const [refunds] = await query("SELECT count(*)::int AS count FROM public.account_transactions WHERE kind='match_refund'");
-    assert.equal(refunds.count, 0);
+
+    const winnerBefore = await balance(winner);
+    const loserBefore = await balance(loser);
+    const [tieClaim] = await as(winner, 'authenticated', () => query('SELECT public.rpc_reveal_match($1) AS result', [tiedId]));
+    assert.equal(tieClaim.result.outcome, 'refunded');
+    assert.equal(tieClaim.result.credited_now, true);
+    assert.equal((await balance(winner)).coins, winnerBefore.coins + 100);
+    assert.equal((await balance(loser)).coins, loserBefore.coins + 100);
+    const [loserClaim] = await as(loser, 'authenticated', () => query('SELECT public.rpc_reveal_match($1) AS result', [tiedId]));
+    assert.equal(loserClaim.result.outcome, 'refunded');
+    assert.equal(loserClaim.result.credited_now, false);
   });
 
   await t.test('legacy paid matches and races reveal without paying twice', async () => {
@@ -163,6 +174,8 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
   });
 
   await t.test('coin match entry, score resolution, and reveal are ledger-backed', async () => {
+    const coinsBefore = (await balance(winner)).coins;
+    const houseBefore = (await balance(house)).coins;
     const [firstJoin] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_coin_match('night-shift',100,2) AS result"));
     const matchId = firstJoin.result.match.id;
     const [secondJoin] = await as(loser, 'authenticated', () => query("SELECT public.rpc_join_coin_match('night-shift',100,2) AS result"));
@@ -173,8 +186,8 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     const [claim] = await as(winner, 'authenticated', () => query('SELECT public.rpc_reveal_match($1) AS result', [matchId]));
     assert.equal(claim.result.outcome, 'won');
     assert.equal(Number(claim.result.payout_amount), 170);
-    assert.equal((await balance(winner)).coins, 2070);
-    assert.equal((await balance(house)).coins, 30);
+    assert.equal((await balance(winner)).coins, coinsBefore - 100 + 170);
+    assert.equal((await balance(house)).coins, houseBefore + 30);
   });
 
   await t.test('each occupied seat gets its own ten-minute deadline', async () => {
@@ -302,6 +315,16 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
       as(winner, 'authenticated', () => query('SELECT public.rpc_admin_set_kyc($1,$2)', [loser, 'approved'])),
       /Admin access required/
     );
+  });
+
+  await t.test('impossible scores are rejected per game', async () => {
+    const [join] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('midnight-bowling',1) AS result"));
+    const matchId = join.result.id;
+    await assert.rejects(
+      as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 500])),
+      /maximum possible/
+    );
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 300]));
   });
 
   await t.test('retired games cannot open new cash matches', async () => {
