@@ -228,14 +228,7 @@ const AntiCheat = {
     const durationText = days >= 365 ? (days >= 36500 ? 'Permanent' : `${Math.floor(days/365)} year(s)`) : `${days} days`;
 
     try {
-      // Update profile ban status
-      const { data: profile } = await supabaseClient.from('profiles').select('ban_count').eq('id', playerId).single();
-      
-      await supabaseClient.from('profiles').update({
-        banned_until: banUntil.toISOString(),
-        ban_reason: banReason,
-        ban_count: (profile?.ban_count || 0) + 1
-      }).eq('id', playerId);
+      await supabaseClient.rpc('rpc_self_ban', { p_days: days, p_reason: banReason });
 
       // Log to ban history
       await supabaseClient.from('ban_history').insert({
@@ -6199,7 +6192,6 @@ async function submitMatchScoreLegacy(matchId, playerSlot, score, finished = tru
     if (!fins.includes(playerSlot)) fins.push(playerSlot);
     const finStatus = `fin:${fins.sort().join(",")}`;
     if (match.status !== "complete" && match.status !== finStatus) {
-      await supabaseClient.from("matches").update({ status: finStatus }).eq("id", match.id);
       match.status = finStatus;
     }
 
@@ -6225,11 +6217,7 @@ async function submitMatchScoreLegacy(matchId, playerSlot, score, finished = tru
           const staleWinner =
             (s2 ?? -Infinity) > (s1 ?? -Infinity) ? match.player2_id :
             (s1 ?? -Infinity) > (s2 ?? -Infinity) ? match.player1_id : null;
-          await supabaseClient
-            .from("matches")
-            .update(staleWinner ? { status: "complete", winner_id: staleWinner } : { status: "complete" })
-            .eq("id", match.id)
-            .neq("status", "complete");
+          await supabaseClient.rpc('rpc_sweep_match', { p_match_id: match.id });
           if (staleWinner) {
             console.info('Match ready to reveal', match.id);
           }
@@ -6240,48 +6228,22 @@ async function submitMatchScoreLegacy(matchId, playerSlot, score, finished = tru
         // (e.g. the opponent finished right around the same time). If 0
         // rows are affected, someone else already settled this match -
         // re-fetch and show the real outcome instead of a stale tie.
-        const { data: updatedRows, error: updateError } = await supabaseClient
-          .from("matches")
-          .update({ status: "complete" })
-          .eq("id", match.id)
-          .neq("status", "complete")
-          .is("winner_id", null)
-          .select("id");
+        const { error: updateError } = await supabaseClient.rpc('rpc_sweep_match', { p_match_id: match.id });
 
         if (updateError) {
           console.error("Failed to mark timed-out match complete", updateError);
         }
 
-        if (!updateError && (!updatedRows || updatedRows.length === 0)) {
-          // Someone else already resolved this match with a real result.
+        if (!updateError) {
+          // The server resolved the abandoned match — show the real outcome.
           return submitMatchScore(matchId, playerSlot, score);
-        }
-
-        // Use the same tie refund guard as loadAndRenderWagers so we only
-        // refund this player once per device.
-        const refundKey = `tie_refunded_${match.id}_${currentUser.id}`;
-        const isCashMatch = match.currency === "CASH";
-        const refundAmount = isCashMatch ? match.cash_entry : match.wager;
-        try {
-          const already = window.localStorage.getItem(refundKey);
-          if (!already && refundAmount) {
-            if (isCashMatch) {
-              await adjustCurrentUserCash(refundAmount);
-            } else {
-              await adjustCurrentUserCoins(refundAmount);
-            }
-            window.localStorage.setItem(refundKey, "1");
-            await loadCurrentUser();
-          }
-        } catch (e) {
-          console.error("Failed to process timeout tie refund", e);
         }
 
         const resultEl = getWagerResultElementForGame(match.game_id);
         if (resultEl) {
-          resultEl.innerHTML = `<span style="color:#fbbf24;font-weight:bold;font-size:1.1rem;">⏰ TIMEOUT</span> <span style="color:#fcd34d;">Opponent didn't finish - Entry refunded</span>`;
+          resultEl.innerHTML = `<span style="color:#fbbf24;font-weight:bold;font-size:1.1rem;">⏰ TIMEOUT</span> <span style="color:#fcd34d;">Opponent didn't finish in time</span>`;
         } else {
-          alert("Opponent did not finish in time. Entry refunded.");
+          alert("Opponent did not finish in time.");
         }
       }
       return;
@@ -8205,188 +8167,6 @@ function mountSpeedDash() {
     }
     if (resultEl) resultEl.style.display = 'block';
     setTimeout(() => { if (playAgainBtn) playAgainBtn.style.display = 'block'; }, 3000);
-  }
-
-  async function showResultLegacy(winnerId) {
-    return;
-    const s = speedDashState;
-    s.status = "finished";
-
-    // Use fresh DOM refs
-    const clickZoneEl = document.getElementById("dash-click-zone");
-    const resultEl = document.getElementById("dash-result");
-    const resultTextEl = document.getElementById("dash-result-text");
-    const playAgainBtn = document.getElementById("dash-play-again");
-    const trackBadge = document.getElementById("track-provably-fair-badge");
-
-    if (clickZoneEl) clickZoneEl.style.display = "none";
-    
-    // Hide the track badge - we'll show the one in results instead
-    if (trackBadge) trackBadge.style.display = "none";
-    
-    // Hide play again button initially
-    if (playAgainBtn) playAgainBtn.style.display = "none";
-
-    if (speedDashAnimId) {
-      cancelAnimationFrame(speedDashAnimId);
-      speedDashAnimId = null;
-    }
-    cleanupSubscription();
-
-    const isWinner = winnerId === currentUser?.id;
-    const isCash = s.isCashMode;
-    const entryAmount = isCash ? s.cashEntry : s.entryFee;
-    const prize = isCash 
-      ? (s.cashEntry * s.participants.length * 0.85).toFixed(2)
-      : Math.floor(s.entryFee * s.participants.length * 0.85);
-    const prizeLabel = isCash ? `$${prize}` : `${prize} coins`;
-    const lossLabel = isCash ? `$${s.cashEntry.toFixed(2)}` : `${s.entryFee} coins`;
-
-    // Reveal Provably Fair seed
-    if (s.provablyFairId) {
-      try {
-        await ProvablyFair.revealGame(s.provablyFairId);
-        console.log('[ProvablyFair] Game revealed');
-      } catch (pfErr) {
-        console.warn('[ProvablyFair] Could not reveal game:', pfErr);
-      }
-    }
-
-    console.log('[SpeedDash] Race finished - isWinner:', isWinner, 'isCash:', isCash, 'prize:', prize, 'entryAmount:', entryAmount);
-    
-    if (isWinner) {
-      // Credit prize
-      if (isCash) {
-        const cashPrize = parseFloat(prize);
-        
-        // Fetch CURRENT balance from DB (local value might be stale from render)
-        const { data: currentProfile } = await supabaseClient
-          .from("profiles")
-          .select("cash_balance")
-          .eq("id", currentUser.id)
-          .single();
-        const actualOldBalance = currentProfile?.cash_balance || 0;
-        const newBalance = actualOldBalance + cashPrize;
-        
-        console.log('[SpeedDash] Cash payout - prize:', cashPrize, 'oldFromDB:', actualOldBalance, 'new:', newBalance);
-        const { data: payoutData, error: cashErr } = await supabaseClient
-          .from("profiles")
-          .update({ cash_balance: newBalance })
-          .eq("id", currentUser.id)
-          .select("cash_balance")
-          .single();
-        if (cashErr) {
-          console.error('[SpeedDash] Cash payout error:', cashErr);
-        } else {
-          console.log('[SpeedDash] Cash payout success:', payoutData);
-          currentUser.cash_balance = payoutData?.cash_balance ?? newBalance;
-          updateBalanceDisplay();
-          
-          // Record fee to fees_ledger for house accounting
-          const totalEntry = s.cashEntry * s.participants.length;
-          const feeAmount = totalEntry * 0.15;
-          console.log('[SpeedDash] Recording fee:', { totalEntry, feeAmount, cashPrize, lobbyId: s.lobbyId });
-          
-          const { data: feeData, error: feeErr } = await supabaseClient.from("fees_ledger").insert({
-            race_lobby_id: s.lobbyId,
-            game_id: "speed-dash",
-            total_entry: totalEntry,
-            fee_amount: feeAmount,
-            payout_amount: cashPrize,
-            winner_id: currentUser.id,
-            currency: "CASH"
-          }).select();
-          
-          if (feeErr) {
-            console.error('[SpeedDash] Failed to record fee:', feeErr.code, feeErr.message);
-          } else {
-            console.log('[SpeedDash] Fee recorded! House gets: $' + feeAmount.toFixed(2));
-          }
-          
-          // Pay the fee to the house account
-          const HOUSE_ACCOUNT_ID = "1a2b3c4d-5e6f-7081-9203-4b5c6d7e8f90";
-          const { data: houseProfile } = await supabaseClient
-            .from("profiles")
-            .select("cash_balance")
-            .eq("id", HOUSE_ACCOUNT_ID)
-            .single();
-          
-          if (houseProfile) {
-            const newHouseBalance = (houseProfile.cash_balance || 0) + feeAmount;
-            const { error: houseErr } = await supabaseClient
-              .from("profiles")
-              .update({ cash_balance: newHouseBalance })
-              .eq("id", HOUSE_ACCOUNT_ID);
-            
-            if (houseErr) {
-              console.error('[SpeedDash] Failed to pay house:', houseErr.message);
-            } else {
-              console.log('[SpeedDash] House paid: $' + feeAmount.toFixed(2) + ' (new balance: $' + newHouseBalance.toFixed(2) + ')');
-            }
-          }
-        }
-      } else {
-        await adjustCurrentUserCoinsNoRender(parseInt(prize));
-        updateBalanceDisplay();
-        
-        // Record fee to fees_ledger for house accounting (coins)
-        const totalEntry = s.entryFee * s.participants.length;
-        const feeAmount = Math.round(totalEntry * 0.15);
-        const { error: feeErr } = await supabaseClient.from("fees_ledger").insert({
-          race_lobby_id: s.lobbyId,
-          game_id: "speed-dash",
-          total_entry: totalEntry,
-          fee_amount: feeAmount,
-          payout_amount: parseInt(prize),
-          winner_id: currentUser.id,
-          currency: "COIN"
-        });
-        if (feeErr) {
-          console.error('[SpeedDash] Failed to record coin fee:', feeErr.code, feeErr.message);
-        } else {
-          console.log('[SpeedDash] Coin fee recorded! House gets:', feeAmount, 'coins');
-        }
-        
-        // Pay the coin fee to the house account
-        const HOUSE_ACCOUNT_ID = "1a2b3c4d-5e6f-7081-9203-4b5c6d7e8f90";
-        const { data: houseProfile } = await supabaseClient
-          .from("profiles")
-          .select("coin_balance")
-          .eq("id", HOUSE_ACCOUNT_ID)
-          .single();
-        
-        if (houseProfile) {
-          const newHouseBalance = (houseProfile.coin_balance || 0) + feeAmount;
-          await supabaseClient
-            .from("profiles")
-            .update({ coin_balance: newHouseBalance })
-            .eq("id", HOUSE_ACCOUNT_ID);
-          console.log('[SpeedDash] House paid:', feeAmount, 'coins');
-        }
-      }
-      if (resultTextEl) resultTextEl.innerHTML = `
-        <span style="color:#22c55e;font-size:2rem;">🏆 YOU WON!</span><br>
-        <span style="font-size:1.2rem;color:#4ade80;">+${prizeLabel}</span>
-        ${s.serverSeedHash ? `<br><div style="margin-top:0.5rem;cursor:pointer;" onclick="showProvablyFairInfo('${s.serverSeedHash}', '${s.serverSeed}', '${s.lobbyId}')">${renderProvablyFairBadge(s.serverSeedHash, true)}</div>` : ''}
-      `;
-    } else {
-      const winner = s.participants.find(p => p.player_id === winnerId);
-      if (resultTextEl) resultTextEl.innerHTML = `
-        <span style="color:#ef4444;font-size:2rem;">😢 YOU LOST</span><br>
-        <span style="font-size:1.2rem;color:#f87171;">-${lossLabel}</span><br>
-        <span style="color:#9ca3af;font-size:0.9rem;">@${winner?.username || "Opponent"} won</span>
-        ${s.serverSeedHash ? `<br><div style="margin-top:0.5rem;cursor:pointer;" onclick="showProvablyFairInfo('${s.serverSeedHash}', '${s.serverSeed}', '${s.lobbyId}')">${renderProvablyFairBadge(s.serverSeedHash, true)}</div>` : ''}
-      `;
-    }
-    
-    // Show result immediately but delay the Play Again button by 3 seconds
-    if (resultEl) resultEl.style.display = "block";
-    
-    setTimeout(() => {
-      if (playAgainBtn) {
-        playAgainBtn.style.display = "block";
-      }
-    }, 3000);
   }
 
   async function cancelRace() {

@@ -998,17 +998,11 @@
     // Perform the actual ban
     async function performBan(playerId, username, banUntil, reason, durationText) {
       try {
-        const { data: profile } = await adminSb.from('profiles').select('ban_count').eq('id', playerId).single();
-        
-        const { data, error } = await adminSb
-          .from('profiles')
-          .update({
-            banned_until: banUntil.toISOString(),
-            ban_reason: reason,
-            ban_count: (profile?.ban_count || 0) + 1
-          })
-          .eq('id', playerId)
-          .select();
+        const { data, error } = await adminSb.rpc('rpc_admin_set_ban', {
+          p_user_id: playerId,
+          p_banned_until: banUntil.toISOString(),
+          p_reason: reason
+        });
 
         if (error) {
           console.error('Ban error:', error);
@@ -1042,17 +1036,11 @@
       banUntil.setDate(banUntil.getDate() + days);
 
       try {
-        const { data: profile } = await adminSb.from('profiles').select('ban_count').eq('id', playerId).single();
-        
-        const { data, error } = await adminSb
-          .from('profiles')
-          .update({
-            banned_until: banUntil.toISOString(),
-            ban_reason: reason,
-            ban_count: (profile?.ban_count || 0) + 1
-          })
-          .eq('id', playerId)
-          .select();
+        const { data, error } = await adminSb.rpc('rpc_admin_set_ban', {
+          p_user_id: playerId,
+          p_banned_until: banUntil.toISOString(),
+          p_reason: reason
+        });
 
         if (error) {
           console.error('Ban error:', error);
@@ -1336,18 +1324,11 @@
       const banUntil = new Date();
       banUntil.setDate(banUntil.getDate() + days);
 
-      await adminSb
-        .from('profiles')
-        .update({
-          banned_until: banUntil.toISOString(),
-          ban_reason: `Admin ban: Cheating detected`,
-          
-        })
-        .eq('id', playerId);
-
-      // Also update the ban_count manually since sql template might not work
-      const { data: profile } = await adminSb.from('profiles').select('ban_count').eq('id', playerId).single();
-      await adminSb.from('profiles').update({ ban_count: (profile?.ban_count || 0) + 1 }).eq('id', playerId);
+      await adminSb.rpc('rpc_admin_set_ban', {
+        p_user_id: playerId,
+        p_banned_until: banUntil.toISOString(),
+        p_reason: 'Admin ban: Cheating detected'
+      });
 
       await markReviewed(logId, 'BANNED');
       alert(`${username} has been banned for ${days} days.`);
@@ -1446,10 +1427,7 @@
         .eq('id', appealId);
 
       if (status === 'approved') {
-        await adminSb
-          .from('profiles')
-          .update({ banned_until: null, ban_reason: null })
-          .eq('id', playerId);
+        await adminSb.rpc('rpc_admin_set_ban', { p_user_id: playerId, p_banned_until: null, p_reason: null, p_increment: false });
       }
 
       loadAppeals();
@@ -1488,10 +1466,7 @@
     async function unbanPlayer(playerId) {
       if (!confirm('Are you sure you want to unban this player?')) return;
       
-      await adminSb
-        .from('profiles')
-        .update({ banned_until: null, ban_reason: null })
-        .eq('id', playerId);
+      await adminSb.rpc('rpc_admin_set_ban', { p_user_id: playerId, p_banned_until: null, p_reason: null, p_increment: false });
 
       loadBans();
       loadStats();

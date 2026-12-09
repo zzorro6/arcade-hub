@@ -74,17 +74,38 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
 AS $function$
 BEGIN
-  IF (NEW.cash_balance IS DISTINCT FROM OLD.cash_balance
-      OR NEW.coin_balance IS DISTINCT FROM OLD.coin_balance)
-     AND COALESCE(current_setting('arcade.allow_balance_write', true), '') <> 'on' THEN
-    RAISE EXCEPTION 'Balances can only be changed by audited server transactions' USING ERRCODE = '42501';
+  IF TG_OP = 'UPDATE' THEN
+    IF (NEW.cash_balance IS DISTINCT FROM OLD.cash_balance
+        OR NEW.coin_balance IS DISTINCT FROM OLD.coin_balance)
+       AND COALESCE(current_setting('arcade.allow_balance_write', true), '') <> 'on' THEN
+      RAISE EXCEPTION 'Balances can only be changed by audited server transactions' USING ERRCODE = '42501';
+    END IF;
+    IF (NEW.kyc_status IS DISTINCT FROM OLD.kyc_status
+        OR NEW.banned_until IS DISTINCT FROM OLD.banned_until
+        OR NEW.ban_reason IS DISTINCT FROM OLD.ban_reason
+        OR NEW.ban_count IS DISTINCT FROM OLD.ban_count
+        OR NEW.last_daily_at IS DISTINCT FROM OLD.last_daily_at)
+       AND COALESCE(current_setting('arcade.allow_sensitive_write', true), '') <> 'on' THEN
+      RAISE EXCEPTION 'KYC, ban, and reward fields can only be changed by audited server functions' USING ERRCODE = '42501';
+    END IF;
+  ELSE
+    IF COALESCE(current_setting('arcade.allow_balance_write', true), '') <> 'on'
+       AND (COALESCE(NEW.cash_balance, 0) <> 0 OR COALESCE(NEW.coin_balance, 0) <> 0) THEN
+      RAISE EXCEPTION 'Starting balances can only be set by audited server transactions' USING ERRCODE = '42501';
+    END IF;
+    IF COALESCE(current_setting('arcade.allow_sensitive_write', true), '') <> 'on'
+       AND (COALESCE(NEW.kyc_status, 'unverified') <> 'unverified'
+            OR NEW.banned_until IS NOT NULL OR NEW.ban_reason IS NOT NULL
+            OR COALESCE(NEW.ban_count, 0) <> 0 OR NEW.last_daily_at IS NOT NULL) THEN
+      RAISE EXCEPTION 'KYC, ban, and reward fields can only be set by audited server functions' USING ERRCODE = '42501';
+    END IF;
   END IF;
   RETURN NEW;
 END;
 $function$;
 DROP TRIGGER IF EXISTS profiles_guard_balances ON public.profiles;
 CREATE TRIGGER profiles_guard_balances
-  BEFORE UPDATE ON public.profiles
+  BEFORE INSERT OR UPDATE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public._guard_profile_balances();
 
 CREATE OR REPLACE FUNCTION public._account_apply_delta(
@@ -341,7 +362,7 @@ DECLARE
   v_match_id uuid;
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION 'Sign in to play' USING ERRCODE='42501'; END IF;
-  IF p_game_id NOT IN ('night-shift','pro-golf','prime-shot','kill-the-bird','paper-glide','midnight-bowling','velocity-run','neon-drone','rainline')
+  IF p_game_id NOT IN ('pro-golf','prime-shot','kill-the-bird','paper-glide','midnight-bowling','velocity-run','rainline')
      OR p_entry NOT IN (0.50,1,2,5,10,20) THEN
     RAISE EXCEPTION 'Invalid cash match entry';
   END IF;
@@ -414,6 +435,9 @@ BEGIN
   IF v_match.status = 'complete' THEN
     RETURN jsonb_build_object('match', to_jsonb(v_match), 'resolved', true);
   END IF;
+  IF v_match.status = 'cancelled' OR v_match.refunded_at IS NOT NULL THEN
+    RAISE EXCEPTION 'This match was cancelled and refunded' USING ERRCODE='22023';
+  END IF;
 
   PERFORM set_config('arcade.allow_match_write', 'on', true);
   IF p_player_slot = 'player1' THEN
@@ -470,6 +494,9 @@ BEGIN
      AND v_user IS DISTINCT FROM v_match.player3_id THEN
     RAISE EXCEPTION 'Only participants can resolve this match' USING ERRCODE='42501';
   END IF;
+  IF v_match.status = 'cancelled' OR v_match.refunded_at IS NOT NULL THEN
+    RAISE EXCEPTION 'This match was cancelled and refunded' USING ERRCODE='22023';
+  END IF;
   PERFORM set_config('arcade.allow_match_write', 'on', true);
   v_participants := (v_match.player1_id IS NOT NULL)::int + (v_match.player2_id IS NOT NULL)::int + (v_match.player3_id IS NOT NULL)::int;
   IF v_match.status <> 'complete'
@@ -507,6 +534,7 @@ BEGIN
     RAISE EXCEPTION 'Only participants can reveal this match' USING ERRCODE='42501';
   END IF;
   IF v_match.status IS DISTINCT FROM 'complete' THEN RAISE EXCEPTION 'This match is not complete yet'; END IF;
+  IF v_match.refunded_at IS NOT NULL THEN RAISE EXCEPTION 'Refunded matches cannot be revealed' USING ERRCODE='22023'; END IF;
   SELECT * INTO v_reveal FROM public.match_reveals WHERE match_id = p_match_id AND player_id = v_user;
   IF FOUND THEN RETURN to_jsonb(v_reveal) || jsonb_build_object('already_revealed', true, 'credited_now', false); END IF;
   v_entry := CASE WHEN v_match.currency = 'CASH' THEN v_match.cash_entry ELSE v_match.wager END;
@@ -616,6 +644,7 @@ BEGIN
   IF v_last IS NOT NULL AND v_last > now() - interval '6 hours' THEN RAISE EXCEPTION 'Free spin is still cooling down'; END IF;
   v_amount := CASE WHEN v_roll < 1 THEN 0.50 WHEN v_roll < 3 THEN 0.40 WHEN v_roll < 6 THEN 0.30 WHEN v_roll < 10 THEN 0.25 WHEN v_roll < 15 THEN 0.10 ELSE 0.05 END;
   v_jackpot := v_amount = 0.50;
+  PERFORM set_config('arcade.allow_sensitive_write', 'on', true);
   UPDATE public.profiles SET last_daily_at = now() WHERE id = v_user;
   INSERT INTO public.spin_wheel_log (user_id, username, amount, is_jackpot)
   VALUES (v_user, v_username, v_amount, v_jackpot);
@@ -1097,6 +1126,85 @@ BEGIN
 END;
 $function$;
 
+-- Anti-cheat self-ban. The client can only ban its own account through the
+-- audited sensitive-write path; ban fields cannot be written directly.
+CREATE OR REPLACE FUNCTION public.rpc_self_ban(
+  p_days integer DEFAULT 7,
+  p_reason text DEFAULT 'Anti-cheat'
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $function$
+DECLARE
+  v_user uuid := auth.uid();
+  v_profile public.profiles%ROWTYPE;
+BEGIN
+  IF v_user IS NULL THEN RAISE EXCEPTION 'Sign in' USING ERRCODE='42501'; END IF;
+  PERFORM set_config('arcade.allow_sensitive_write', 'on', true);
+  UPDATE public.profiles SET
+    banned_until = now() + make_interval(days => LEAST(GREATEST(COALESCE(p_days, 7), 1), 36500)),
+    ban_reason = left(COALESCE(p_reason, 'Anti-cheat'), 300),
+    ban_count = COALESCE(ban_count, 0) + 1
+  WHERE id = v_user RETURNING * INTO v_profile;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Profile not found'; END IF;
+  RETURN jsonb_build_object('banned_until', v_profile.banned_until);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rpc_admin_set_ban(
+  p_user_id uuid,
+  p_banned_until timestamptz,
+  p_reason text DEFAULT NULL,
+  p_increment boolean DEFAULT true
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $function$
+DECLARE
+  v_profile public.profiles%ROWTYPE;
+BEGIN
+  IF NOT public.is_admin() THEN RAISE EXCEPTION 'Admin access required' USING ERRCODE='42501'; END IF;
+  PERFORM set_config('arcade.allow_sensitive_write', 'on', true);
+  UPDATE public.profiles SET
+    banned_until = p_banned_until,
+    ban_reason = p_reason,
+    ban_count = CASE
+      WHEN p_banned_until IS NOT NULL AND p_increment THEN COALESCE(ban_count, 0) + 1
+      ELSE ban_count
+    END
+  WHERE id = p_user_id RETURNING * INTO v_profile;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Profile not found'; END IF;
+  RETURN jsonb_build_object('banned_until', v_profile.banned_until, 'ban_count', v_profile.ban_count);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rpc_admin_set_kyc(
+  p_user_id uuid,
+  p_status text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $function$
+DECLARE
+  v_profile public.profiles%ROWTYPE;
+BEGIN
+  IF NOT public.is_admin() THEN RAISE EXCEPTION 'Admin access required' USING ERRCODE='42501'; END IF;
+  IF p_status IS NULL OR length(trim(p_status)) < 2 OR length(p_status) > 40 THEN
+    RAISE EXCEPTION 'Invalid KYC status';
+  END IF;
+  PERFORM set_config('arcade.allow_sensitive_write', 'on', true);
+  UPDATE public.profiles SET kyc_status = p_status WHERE id = p_user_id RETURNING * INTO v_profile;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Profile not found'; END IF;
+  RETURN jsonb_build_object('kyc_status', v_profile.kyc_status);
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.rpc_admin_cancel_match(p_match_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp
@@ -1243,6 +1351,9 @@ REVOKE EXECUTE ON FUNCTION public.rpc_request_withdrawal(numeric,text) FROM PUBL
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_withdrawals() FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_review_withdrawal(uuid,text,text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_adjust_balance(uuid,text,numeric,text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.rpc_self_ban(integer,text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.rpc_admin_set_ban(uuid,timestamptz,text,boolean) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.rpc_admin_set_kyc(uuid,text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_cancel_match(uuid) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_cancel_race_lobby(uuid) FROM PUBLIC, anon;
 
@@ -1264,6 +1375,9 @@ GRANT EXECUTE ON FUNCTION public.rpc_request_withdrawal(numeric,text) TO authent
 GRANT EXECUTE ON FUNCTION public.rpc_admin_withdrawals() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_review_withdrawal(uuid,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_adjust_balance(uuid,text,numeric,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_self_ban(integer,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_admin_set_ban(uuid,timestamptz,text,boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_admin_set_kyc(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_cancel_match(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_cancel_race_lobby(uuid) TO authenticated;
 

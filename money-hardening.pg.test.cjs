@@ -25,7 +25,8 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     CREATE TABLE public.profiles (
       id uuid PRIMARY KEY, username text UNIQUE, email text,
       cash_balance numeric NOT NULL DEFAULT 0, coin_balance numeric NOT NULL DEFAULT 0,
-      kyc_status text, last_daily_at timestamptz
+      kyc_status text, last_daily_at timestamptz,
+      banned_until timestamptz, ban_reason text, ban_count integer DEFAULT 0
     );
     CREATE TABLE public.matches (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), game_id text, status text,
@@ -247,6 +248,71 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     const [resolved] = await as(loser, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true) AS result', [matchId, 'player2', 100]));
     assert.equal(resolved.result.resolved, true);
     assert.equal(resolved.result.match.winner_id, winner);
+  });
+
+  await t.test('cancelled and refunded matches cannot be completed or revealed', async () => {
+    const matchId = '54000000-0000-4000-8000-000000000001';
+    await query(`INSERT INTO public.matches(id,game_id,status,player1_id,player2_id,max_players,currency,cash_entry,created_at,player1_started_at,player2_started_at)
+      VALUES($1,'pro-golf','open',$2,$3,2,'CASH',1,now()-interval '1 hour',now()-interval '1 hour',now()-interval '1 hour')`, [matchId, winner, loser]);
+    await as(admin, 'authenticated', () => query('SELECT public.rpc_admin_cancel_match($1)', [matchId]));
+
+    await assert.rejects(
+      as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 900])),
+      /cancelled and refunded/
+    );
+    await assert.rejects(
+      as(winner, 'authenticated', () => query('SELECT public.rpc_sweep_match($1)', [matchId])),
+      /cancelled and refunded/
+    );
+    const [match] = await query('SELECT status,winner_id FROM public.matches WHERE id=$1', [matchId]);
+    assert.equal(match.status, 'cancelled');
+    assert.equal(match.winner_id, null);
+    await assert.rejects(
+      as(winner, 'authenticated', () => query('SELECT public.rpc_reveal_match($1)', [matchId])),
+      /not complete|Refunded/
+    );
+  });
+
+  await t.test('sensitive profile fields reject direct writes on insert and update', async () => {
+    // The trigger raises before table permissions even matter, so run the
+    // writes as the fixture superuser to exercise it directly.
+    await assert.rejects(
+      query("INSERT INTO public.profiles(id,username,cash_balance) VALUES('60000000-0000-4000-8000-000000000001','evil',500)"),
+      /audited server transactions/
+    );
+    await assert.rejects(
+      query("INSERT INTO public.profiles(id,username,kyc_status) VALUES('60000000-0000-4000-8000-000000000002','evil2','approved')"),
+      /audited server functions/
+    );
+    await assert.rejects(
+      query("UPDATE public.profiles SET kyc_status='pending' WHERE id=$1", [loser]),
+      /audited server functions/
+    );
+    await assert.rejects(
+      query("UPDATE public.profiles SET banned_until=now() WHERE id=$1", [loser]),
+      /audited server functions/
+    );
+    const [selfBan] = await as(loser, 'authenticated', () => query('SELECT public.rpc_self_ban(3,$1) AS result', ['test flag']));
+    assert.ok(selfBan.result.banned_until);
+    const [adminBan] = await as(admin, 'authenticated', () => query(
+      'SELECT public.rpc_admin_set_ban($1,$2,$3) AS result', [winner, new Date().toISOString(), 'admin test']
+    ));
+    assert.ok(adminBan.result.banned_until);
+    await assert.rejects(
+      as(winner, 'authenticated', () => query('SELECT public.rpc_admin_set_kyc($1,$2)', [loser, 'approved'])),
+      /Admin access required/
+    );
+  });
+
+  await t.test('retired games cannot open new cash matches', async () => {
+    await assert.rejects(
+      as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('night-shift',1)")),
+      /Invalid cash match entry/
+    );
+    await assert.rejects(
+      as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('neon-drone',1)")),
+      /Invalid cash match entry/
+    );
   });
 
   await t.test('free spin is claimed once by the server', async () => {

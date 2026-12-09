@@ -540,6 +540,7 @@ test('money hardening migration locks balances, entries, races, reveals, and wit
     'rpc_race_begin', 'rpc_race_click', 'rpc_race_forfeit', 'rpc_race_cancel', 'rpc_reveal_race',
     'rpc_credit_deposit', 'rpc_request_withdrawal', 'rpc_admin_withdrawals',
     'rpc_admin_review_withdrawal', 'rpc_admin_adjust_balance',
+    'rpc_self_ban', 'rpc_admin_set_ban', 'rpc_admin_set_kyc',
   ]) {
     assert.match(moneySql, new RegExp(`FUNCTION public\\.${fn}\\(`));
   }
@@ -550,6 +551,37 @@ test('money hardening migration locks balances, entries, races, reveals, and wit
   assert.match(moneySql, /KYC approval is required before withdrawing/);
   assert.match(moneySql, /Only payment webhooks or admins can credit deposits/);
   assert.match(moneySql, /GRANT EXECUTE ON FUNCTION public\.rpc_credit_deposit\(uuid,numeric,text,text\) TO service_role/);
+});
+
+test('cancelled and refunded matches cannot be completed or revealed', () => {
+  assert.match(moneySql, /This match was cancelled and refunded/);
+  assert.match(moneySql, /Refunded matches cannot be revealed/);
+  const submitFn = moneySql.match(/FUNCTION public\.rpc_submit_match_score[\s\S]*?\$function\$;/)?.[0] || '';
+  const sweepFn = moneySql.match(/FUNCTION public\.rpc_sweep_match[\s\S]*?\$function\$;/)?.[0] || '';
+  const revealFn = moneySql.match(/FUNCTION public\.rpc_reveal_match[\s\S]*?\$function\$;/)?.[0] || '';
+  assert.match(submitFn, /cancelled.*refunded_at|refunded_at.*cancelled/);
+  assert.match(sweepFn, /cancelled.*refunded_at|refunded_at.*cancelled/);
+  assert.match(revealFn, /refunded_at IS NOT NULL/);
+});
+
+test('sensitive profile fields only change through audited server functions', () => {
+  assert.match(moneySql, /BEFORE INSERT OR UPDATE ON public\.profiles/);
+  assert.match(moneySql, /allow_sensitive_write/);
+  assert.match(moneySql, /NEW\.kyc_status IS DISTINCT FROM OLD\.kyc_status/);
+  assert.match(moneySql, /NEW\.banned_until IS DISTINCT FROM OLD\.banned_until/);
+  const spinFn = moneySql.match(/FUNCTION public\.rpc_claim_free_spin[\s\S]*?\$function\$;/)?.[0] || '';
+  assert.match(spinFn, /allow_sensitive_write/);
+  assert.doesNotMatch(source, /from\(["']profiles["']\)[\s\S]{0,200}\.update\(\{\s*banned_until/);
+  assert.match(adminSource, /rpc_admin_set_ban/);
+  assert.doesNotMatch(adminSource, /from\(['"]profiles['"]\)[\s\S]{0,200}\.update\(\{\s*banned/);
+});
+
+test('retired games cannot open new cash matches', () => {
+  const joinFn = moneySql.match(/FUNCTION public\.rpc_join_cash_match[\s\S]*?\$function\$;/)?.[0] || '';
+  const allowlist = joinFn.match(/p_game_id NOT IN \(([^)]+)\)/)?.[1] || '';
+  assert.doesNotMatch(allowlist, /night-shift|neon-drone/);
+  assert.match(allowlist, /pro-golf/);
+  assert.match(allowlist, /paper-glide/);
 });
 
 test('admin panel includes mobile waiting-game monitoring', () => {
