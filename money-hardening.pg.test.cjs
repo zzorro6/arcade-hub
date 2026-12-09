@@ -41,6 +41,11 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
       winner_id uuid, total_entry numeric, fee_amount numeric, payout_amount numeric,
       currency text, created_at timestamptz DEFAULT now()
     );
+    CREATE TABLE public.cheat_logs (
+      id bigserial PRIMARY KEY, player_id uuid, username text, reason text,
+      data text, lobby_id uuid, severity text, auto_banned boolean,
+      created_at timestamptz DEFAULT now()
+    );
     CREATE TABLE public.spin_wheel_log (
       id bigserial PRIMARY KEY, user_id uuid, username text, amount numeric,
       is_jackpot boolean, created_at timestamptz DEFAULT now()
@@ -334,6 +339,21 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
       /maximum possible/
     );
     await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 300]));
+  });
+
+  await t.test('near-max scores and build mismatches are flagged for review', async () => {
+    const [join] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('midnight-bowling',1,'build-a') AS result"));
+    const matchId = join.result.id;
+    assert.equal(join.result.client_builds.player1, 'build-a');
+
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true,$4)', [matchId, 'player1', 350, 'build-a']));
+    const [flag] = await query("SELECT reason,severity FROM public.cheat_logs WHERE lobby_id=$1", [matchId]);
+    assert.equal(flag.reason, 'SCORE_FLAG');
+
+    await as(loser, 'authenticated', () => query("SELECT public.rpc_join_cash_match('midnight-bowling',1,'build-b') AS result"));
+    await as(loser, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true,$4)', [matchId, 'player2', 100, 'build-b']));
+    const [mismatch] = await query("SELECT reason FROM public.cheat_logs WHERE lobby_id=$1 AND reason='BUILD_MISMATCH'", [matchId]);
+    assert.equal(mismatch.reason, 'BUILD_MISMATCH');
   });
 
   await t.test('retired games cannot open new cash matches', async () => {

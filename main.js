@@ -524,12 +524,12 @@ function renderProvablyFairBadge(serverSeedHash, small = false) {
   const size = small ? 'font-size:0.7rem;padding:3px 8px;' : 'font-size:0.8rem;padding:4px 12px;';
   return `
     <div class="provably-fair-badge" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,#059669,#10b981);color:white;border-radius:20px;${size}cursor:pointer;" 
-         title="Click to verify fairness">
+         title="Click to see how this match is kept fair">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
         <path d="M9 12l2 2 4-4"/>
       </svg>
-      <span>Provably Fair</span>
+      <span>Fair Match</span>
     </div>
   `;
 }
@@ -553,15 +553,16 @@ window.showProvablyFairInfo = function(serverSeedHash, serverSeed = null, gameId
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
             <path d="M9 12l2 2 4-4"/>
           </svg>
-          Provably Fair ${isRevealed ? '✓ Verified' : ''}
+          Fair Match ${isRevealed ? '✓ Verified' : ''}
         </div>
         <button class="auth-modal-close" onclick="this.closest('.auth-modal-overlay').remove()">×</button>
       </div>
       
       <div style="padding:1rem;">
         <p style="color:#9ca3af;margin-bottom:1rem;font-size:0.9rem;">
-          This game uses cryptographic verification to prove fairness. The outcome was determined 
-          <strong>before</strong> the game started and cannot be manipulated.
+          Both players get identical conditions: the same server-seeded course, weather, and
+          hazards. Scores are submitted to the server and payouts are settled there — never
+          in your browser.
         </p>
         
         ${gameId ? `
@@ -606,17 +607,11 @@ window.showProvablyFairInfo = function(serverSeedHash, serverSeed = null, gameId
         <div style="font-size:0.85rem;color:#9ca3af;">
           <strong style="color:white;">How it works:</strong>
           <ol style="margin-top:0.5rem;padding-left:1.2rem;">
-            <li>Before the game, we generate a secret seed and show you its hash</li>
-            <li>After the game, we reveal the actual seed</li>
-            <li>You can verify: hash(seed) = the hash we showed you</li>
-            <li>This proves we couldn't have changed the outcome</li>
+            <li>Your match gets a server-assigned seed when it is created</li>
+            <li>Both players' games build the exact same conditions from it</li>
+            <li>Final scores are recorded and settled on the server</li>
+            <li>The match ID above lets support look up your exact match</li>
           </ol>
-        </div>
-        
-        <div style="margin-top:1rem;text-align:center;">
-          <a href="verify.html" target="_blank" class="btn btn-secondary" style="font-size:0.85rem;">
-            Open Verification Tool →
-          </a>
         </div>
       </div>
     </div>
@@ -6016,6 +6011,9 @@ async function handleSpinWheelGo(slots, sliceDeg) {
   }
 }
 
+// Bumped on each deploy so the server can flag players on stale builds.
+const CLIENT_BUILD = "2026-02-19a";
+
 async function createMatchForGame(gameId, wager, maxPlayers = 2) {
   if (!supabaseClient || !currentUser) return null;
 
@@ -6050,6 +6048,7 @@ async function createCashMatchForGame(gameId, cashEntry) {
     const { data, error } = await supabaseClient.rpc("rpc_join_cash_match", {
       p_game_id: gameId,
       p_entry: cashEntry,
+      p_build: CLIENT_BUILD,
     });
 
     if (error) {
@@ -6101,6 +6100,7 @@ async function submitMatchScore(matchId, playerSlot, score, finished = true) {
     p_player_slot: playerSlot,
     p_score: Math.floor(score),
     p_finished: finished,
+    p_build: CLIENT_BUILD,
   });
   if (error) {
     console.error(error);

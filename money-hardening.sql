@@ -194,6 +194,7 @@ CREATE TRIGGER matches_guard_money
   FOR EACH ROW EXECUTE FUNCTION public._guard_match_money();
 
 ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS refunded_at timestamptz;
+ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS client_builds jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS player1_started_at timestamptz DEFAULT now();
 ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS player2_started_at timestamptz DEFAULT now();
 ALTER TABLE public.matches ADD COLUMN IF NOT EXISTS player3_started_at timestamptz DEFAULT now();
@@ -347,9 +348,11 @@ $function$;
 
 -- Atomic cash match entry. This keeps the existing RPC API but moves the write to the ledger.
 DROP FUNCTION IF EXISTS public.rpc_join_cash_match(text,numeric);
+DROP FUNCTION IF EXISTS public.rpc_join_cash_match(text,numeric,text);
 CREATE OR REPLACE FUNCTION public.rpc_join_cash_match(
   p_game_id text,
-  p_entry numeric
+  p_entry numeric,
+  p_build text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -381,14 +384,15 @@ BEGIN
       jsonb_build_object('game_id', p_game_id));
     UPDATE public.matches SET player2_id = v_user,
       player2_started_at = now(),
+      client_builds = client_builds || jsonb_build_object('player2', p_build),
       status = CASE WHEN status LIKE 'fin:%' THEN status ELSE 'in_progress' END
     WHERE id = v_match.id;
   ELSE
     v_match_id := gen_random_uuid();
     PERFORM public._account_apply_delta(v_user, 'CASH', -p_entry, 'match_entry', 'match', v_match_id::text,
       jsonb_build_object('game_id', p_game_id));
-    INSERT INTO public.matches (id, game_id, currency, cash_entry, player1_id, status, max_players)
-    VALUES (v_match_id, p_game_id, 'CASH', p_entry, v_user, 'open', 2)
+    INSERT INTO public.matches (id, game_id, currency, cash_entry, player1_id, status, max_players, client_builds)
+    VALUES (v_match_id, p_game_id, 'CASH', p_entry, v_user, 'open', 2, jsonb_build_object('player1', p_build))
     RETURNING * INTO v_match;
   END IF;
 
@@ -398,11 +402,13 @@ END;
 $function$;
 
 -- Authenticated score submission and atomic resolution/refund.
+DROP FUNCTION IF EXISTS public.rpc_submit_match_score(uuid,text,bigint,boolean,text);
 CREATE OR REPLACE FUNCTION public.rpc_submit_match_score(
   p_match_id uuid,
   p_player_slot text,
   p_score bigint,
-  p_finished boolean DEFAULT true
+  p_finished boolean DEFAULT true,
+  p_build text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -444,8 +450,36 @@ BEGIN
      OR (v_match.game_id IN ('velocity-run','rainline') AND p_score > 1000000) THEN
     RAISE EXCEPTION 'Score exceeds the maximum possible for this game' USING ERRCODE='22023';
   END IF;
+  -- Plausible but unusual scores and mismatched client builds go to the
+  -- admin review queue. Nothing is blocked; payouts still follow normal rules.
+  IF (v_match.game_id = 'midnight-bowling' AND p_score > 300)
+     OR (v_match.game_id = 'pro-golf' AND p_score > 30000)
+     OR (v_match.game_id IN ('prime-shot','kill-the-bird','paper-glide') AND p_score > 120000)
+     OR (v_match.game_id IN ('velocity-run','rainline') AND p_score > 500000) THEN
+    INSERT INTO public.cheat_logs (player_id, username, reason, data, lobby_id, severity, auto_banned)
+    SELECT v_user, p.username, 'SCORE_FLAG',
+      jsonb_build_object('match_id', p_match_id::text, 'game_id', v_match.game_id, 'score', p_score)::text,
+      p_match_id, 'medium', false
+    FROM public.profiles p WHERE p.id = v_user;
+  END IF;
+  IF p_build IS NOT NULL AND v_match.client_builds IS NOT NULL
+     AND EXISTS (
+       SELECT 1 FROM jsonb_each_text(v_match.client_builds) b(slot, build)
+       WHERE build IS NOT NULL AND build IS DISTINCT FROM p_build
+     ) THEN
+    INSERT INTO public.cheat_logs (player_id, username, reason, data, lobby_id, severity, auto_banned)
+    SELECT v_user, p.username, 'BUILD_MISMATCH',
+      jsonb_build_object('match_id', p_match_id::text, 'game_id', v_match.game_id, 'build', p_build,
+        'expected', v_match.client_builds)::text,
+      p_match_id, 'low', false
+    FROM public.profiles p WHERE p.id = v_user;
+  END IF;
 
   PERFORM set_config('arcade.allow_match_write', 'on', true);
+  IF p_build IS NOT NULL THEN
+    UPDATE public.matches SET client_builds = client_builds || jsonb_build_object(p_player_slot, p_build)
+    WHERE id = p_match_id;
+  END IF;
   IF p_player_slot = 'player1' THEN
     UPDATE public.matches SET player1_score = GREATEST(COALESCE(player1_score,0), p_score) WHERE id = p_match_id;
   ELSIF p_player_slot = 'player2' THEN
@@ -1360,8 +1394,8 @@ END;
 $grant$;
 
 REVOKE EXECUTE ON FUNCTION public.rpc_join_coin_match(text,bigint,integer) FROM PUBLIC, anon;
-REVOKE EXECUTE ON FUNCTION public.rpc_join_cash_match(text,numeric) FROM PUBLIC, anon;
-REVOKE EXECUTE ON FUNCTION public.rpc_submit_match_score(uuid,text,bigint,boolean) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.rpc_join_cash_match(text,numeric,text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.rpc_submit_match_score(uuid,text,bigint,boolean,text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_sweep_match(uuid) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_reveal_match(uuid) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_grant_signup_bonus() FROM PUBLIC, anon;
@@ -1385,8 +1419,8 @@ REVOKE EXECUTE ON FUNCTION public.rpc_admin_cancel_match(uuid) FROM PUBLIC, anon
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_cancel_race_lobby(uuid) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.rpc_join_coin_match(text,bigint,integer) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.rpc_join_cash_match(text,numeric) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.rpc_submit_match_score(uuid,text,bigint,boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_join_cash_match(text,numeric,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_submit_match_score(uuid,text,bigint,boolean,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_sweep_match(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_reveal_match(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_grant_signup_bonus() TO authenticated;

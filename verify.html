@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Verify Fairness - Arcade Hub</title>
+  <title>Fair Match Verification - Arcade Hub</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
     .verify-container {
@@ -113,11 +113,12 @@
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
           <path d="M9 12l2 2 4-4"/>
         </svg>
-        Provably Fair Verification
+        Fair Match Verification
       </div>
       
       <p style="color:#9ca3af;margin-bottom:1.5rem;">
-        Verify that any game outcome was fair and not manipulated. Enter the server seed and hash to check.
+        Check a match's recorded seed hash. Both players in a paid match always receive identical
+        server-selected conditions, and results are settled on the server.
       </p>
 
       <form id="verify-form">
@@ -128,7 +129,7 @@
         <input type="text" id="server-hash" class="verify-input" placeholder="Enter the hash that was shown..." />
         
         <button type="submit" class="btn" style="width:100%;">
-          Verify Fairness
+          Check Hash
         </button>
       </form>
 
@@ -142,22 +143,13 @@
 
     <div class="verify-card">
       <div class="how-it-works">
-        <h3>🔐 How Provably Fair Works</h3>
+        <h3>🔐 How Fair Matches Work</h3>
         <ol>
-          <li><strong>Before the game:</strong> We generate a random "server seed" and show you its SHA-256 hash</li>
-          <li><strong>During the game:</strong> The outcome is determined by the server seed (which you can't see yet)</li>
-          <li><strong>After the game:</strong> We reveal the actual server seed</li>
-          <li><strong>Verification:</strong> You can hash the revealed seed yourself - if it matches the hash we showed you before, the game was fair</li>
+          <li><strong>Match created:</strong> The server assigns a seed. Both players' games build identical conditions from it</li>
+          <li><strong>During the match:</strong> Live scores are recorded on the server as you play</li>
+          <li><strong>Match ends:</strong> The highest verified score wins. Payouts settle server-side</li>
+          <li><strong>This tool:</strong> Confirms a recorded seed value matches the hash shown for that match</li>
         </ol>
-      </div>
-      
-      <div style="margin-top:1rem;padding:1rem;background:#0f172a;border-radius:8px;">
-        <h3 style="color:white;margin-bottom:0.5rem;font-size:1rem;">🤔 Why does this prove fairness?</h3>
-        <p style="color:#9ca3af;font-size:0.9rem;">
-          Because we show you the hash <em>before</em> the game, we can't change the seed afterward. 
-          Cryptographic hashes are one-way - you can't find a seed that produces a specific hash. 
-          So if the seed we reveal matches the hash, we couldn't have cheated.
-        </p>
       </div>
     </div>
 
@@ -211,9 +203,9 @@
       if (calculatedHash.toLowerCase() === expectedHash.toLowerCase()) {
         resultEl.className = 'verify-result success';
         resultEl.innerHTML = `
-          <strong>✅ VERIFIED - Game was fair!</strong><br>
+          <strong>✅ MATCH - Hash confirmed</strong><br>
           <span style="font-size:0.85rem;opacity:0.8;">
-            The server seed hash matches. This proves the outcome was determined before the game started.
+            The seed hashes to the value recorded for this match.
           </span>
         `;
       } else {
