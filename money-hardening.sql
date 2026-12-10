@@ -1266,6 +1266,32 @@ BEGIN
 END;
 $function$;
 
+-- Called only by the KYC vendor webhook running as service_role.
+CREATE OR REPLACE FUNCTION public.rpc_service_set_kyc_status(
+  p_user_id uuid,
+  p_status text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $function$
+DECLARE
+  v_profile public.profiles%ROWTYPE;
+BEGIN
+  IF COALESCE(auth.role(), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Service role required' USING ERRCODE='42501';
+  END IF;
+  IF p_status NOT IN ('unverified','pending','approved','rejected','verified') THEN
+    RAISE EXCEPTION 'Invalid KYC status';
+  END IF;
+  PERFORM set_config('arcade.allow_sensitive_write', 'on', true);
+  UPDATE public.profiles SET kyc_status = p_status WHERE id = p_user_id RETURNING * INTO v_profile;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Profile not found'; END IF;
+  RETURN jsonb_build_object('kyc_status', v_profile.kyc_status);
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.rpc_admin_cancel_match(p_match_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp
@@ -1389,6 +1415,7 @@ DO $grant$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.rpc_credit_deposit(uuid,numeric,text,text) TO service_role';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.rpc_service_set_kyc_status(uuid,text) TO service_role';
   END IF;
 END;
 $grant$;
@@ -1413,6 +1440,7 @@ REVOKE EXECUTE ON FUNCTION public.rpc_admin_withdrawals() FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_review_withdrawal(uuid,text,text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_adjust_balance(uuid,text,numeric,text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_self_ban(integer,text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.rpc_service_set_kyc_status(uuid,text) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_set_ban(uuid,timestamptz,text,boolean) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_set_kyc(uuid,text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_cancel_match(uuid) FROM PUBLIC, anon;

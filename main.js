@@ -1338,8 +1338,10 @@ function renderProfileScreen() {
         <button id="account-balance-refresh" class="btn btn-secondary" style="margin-left:0.5rem;padding:0.15rem 0.5rem;font-size:0.75rem;">Refresh</button>
       </div>
       <div class="small-text" style="margin-top:0.25rem;">
-        <strong>KYC status:</strong> ${currentUser.kyc_status || "unverified"}
+        <strong>KYC status:</strong> <span id="kyc-status-text">${currentUser.kyc_status || "unverified"}</span>
+        ${["approved","verified"].includes(currentUser.kyc_status) ? '' : `<button id="kyc-verify-btn" class="btn btn-secondary" style="margin-left:0.5rem;padding:0.15rem 0.5rem;font-size:0.75rem;">Verify identity</button>`}
       </div>
+      <div id="kyc-container" style="margin-top:0.5rem;"></div>
 
     </section>
 
@@ -1437,6 +1439,8 @@ function renderProfileScreen() {
     });
   }
 
+  document.getElementById("kyc-verify-btn")?.addEventListener("click", startKycVerification);
+
   const withdrawForm = document.getElementById("cash-withdrawal-form");
   if (withdrawForm) {
     withdrawForm.addEventListener("submit", (event) => {
@@ -1496,7 +1500,7 @@ async function startBitcoinDeposit(amountCash = 5) {
 
   try {
     const res = await fetch(
-      "https://chyhilxjcjjzeragkkoq.functions.supabase.co/create-btc-checkout",
+      `${SUPABASE_URL}/functions/v1/create-btc-checkout`,
       {
         method: "POST",
         headers: {
@@ -1523,6 +1527,80 @@ async function startBitcoinDeposit(amountCash = 5) {
   } catch (err) {
     console.error("Error calling create-btc-checkout", err);
     return false;
+  }
+}
+
+let sumsubSdkPromise = null;
+function loadSumsubSdk() {
+  if (window.snsWebSdk) return Promise.resolve(window.snsWebSdk);
+  if (!sumsubSdkPromise) {
+    sumsubSdkPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://static.sumsub.com/idensic/static/sns-websdk-builder.js";
+      script.onload = () => resolve(window.snsWebSdk);
+      script.onerror = () => {
+        sumsubSdkPromise = null;
+        reject(new Error("Identity verification failed to load. Check your connection and try again."));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return sumsubSdkPromise;
+}
+
+async function startKycVerification() {
+  if (!supabaseClient) return;
+  const btn = document.getElementById("kyc-verify-btn");
+  const statusEl = document.getElementById("kyc-status-text");
+  if (btn) btn.disabled = true;
+  try {
+    const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+    if (sessionError || !session?.access_token) throw new Error("Sign in again to verify your identity.");
+
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/kyc-session`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: "{}",
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || !payload.token) {
+      throw new Error(payload.error || "Identity verification is unavailable right now.");
+    }
+
+    const snsWebSdk = await loadSumsubSdk();
+    snsWebSdk
+      .init(payload.token, async () => {
+        // Token expired mid-flow: fetch a fresh one and retry the launch.
+        const retry = await fetch(`${SUPABASE_URL}/functions/v1/kyc-session`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: "{}",
+        });
+        return (await retry.json()).token;
+      })
+      .withConf({
+        lang: "en",
+        theme: "dark",
+        onMessage: () => {},
+        onError: (err) => console.error("Sumsub error", err),
+      })
+      .withOptions({ addViewportTag: false, adaptIframeHeight: true })
+      .on("idCheck.onApplicantSubmitted", () => {
+        if (statusEl) statusEl.textContent = "pending review";
+      })
+      .build()
+      .launch("#kyc-container");
+  } catch (err) {
+    console.error(err);
+    alert(err.message || "Could not start identity verification.");
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
