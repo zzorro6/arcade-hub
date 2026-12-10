@@ -43,6 +43,7 @@ Deno.serve(async (req) => {
       amount,
       currency: "USD",
       order_id: orderId,
+      metadata: { user_id: user.id },
       callback_url: OPENNODE_WEBHOOK_URL,
       success_url: CHECKOUT_SUCCESS_URL,
       auto_settle: false,

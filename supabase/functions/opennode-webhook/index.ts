@@ -8,20 +8,37 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const OPENNODE_API_KEY = Deno.env.get("OPENNODE_API_KEY")!;
 
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-  const body = await req.text();
-  let payload: any;
+  const rawBody = await req.text();
+  let charge: any;
   try {
-    payload = JSON.parse(body);
+    charge = JSON.parse(rawBody);
   } catch {
-    return new Response("Bad payload", { status: 400 });
+    // OpenNode (including its simulator) often posts form-encoded payloads:
+    // either an "event" field containing JSON or flat charge fields.
+    try {
+      const params = new URLSearchParams(rawBody);
+      const ev = params.get("event");
+      if (ev) {
+        const parsed = JSON.parse(ev);
+        charge = parsed.data ?? parsed;
+      } else {
+        charge = {};
+        for (const [k, v] of params.entries()) charge[k] = v;
+      }
+    } catch {
+      return new Response("Bad payload", { status: 400 });
+    }
   }
+  if (charge?.data && typeof charge.data === "object") charge = charge.data;
 
   // OpenNode signs webhooks as HMAC-SHA256(charge id, api key), hex encoded.
-  const chargeId = payload?.id;
-  const givenHash = payload?.hashed_order;
+  const chargeId = charge?.id;
+  const givenHash = String(charge?.hashed_order || "").toLowerCase();
   if (!chargeId || !givenHash) return new Response("Invalid payload", { status: 400 });
 
   const key = await crypto.subtle.importKey(
@@ -35,11 +52,15 @@ Deno.serve(async (req) => {
   const expected = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
   if (expected !== givenHash) return new Response("Bad signature", { status: 401 });
 
-  if (payload.status !== "paid") return new Response("ok", { status: 200 });
+  if (charge.status !== "paid" && charge.status !== "confirmed") {
+    return new Response("ok", { status: 200 });
+  }
 
-  const [userId] = String(payload.order_id || "").split(":");
-  const amountUsd = Number(payload.fiat_value ?? payload.price ?? 0);
-  if (!userId || !(amountUsd > 0)) return new Response("Missing user or amount", { status: 400 });
+  const userId = charge.metadata?.user_id || String(charge.order_id || "").split(":")[0];
+  const amountUsd = Number(charge.fiat_value ?? charge.price ?? 0);
+  if (!UUID_RE.test(userId || "") || !(amountUsd > 0)) {
+    return new Response("Missing user or amount", { status: 400 });
+  }
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
   const { error } = await admin.rpc("rpc_credit_deposit", {

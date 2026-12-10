@@ -1341,7 +1341,6 @@ function renderProfileScreen() {
         <strong>KYC status:</strong> <span id="kyc-status-text">${currentUser.kyc_status || "unverified"}</span>
         ${["approved","verified"].includes(currentUser.kyc_status) ? '' : `<button id="kyc-verify-btn" class="btn btn-secondary" style="margin-left:0.5rem;padding:0.15rem 0.5rem;font-size:0.75rem;">Verify identity</button>`}
       </div>
-      <div id="kyc-container" style="margin-top:0.5rem;"></div>
 
     </section>
 
@@ -1530,24 +1529,6 @@ async function startBitcoinDeposit(amountCash = 5) {
   }
 }
 
-let sumsubSdkPromise = null;
-function loadSumsubSdk() {
-  if (window.snsWebSdk) return Promise.resolve(window.snsWebSdk);
-  if (!sumsubSdkPromise) {
-    sumsubSdkPromise = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://static.sumsub.com/idensic/static/sns-websdk-builder.js";
-      script.onload = () => resolve(window.snsWebSdk);
-      script.onerror = () => {
-        sumsubSdkPromise = null;
-        reject(new Error("Identity verification failed to load. Check your connection and try again."));
-      };
-      document.head.appendChild(script);
-    });
-  }
-  return sumsubSdkPromise;
-}
-
 async function startKycVerification() {
   if (!supabaseClient) return;
   const btn = document.getElementById("kyc-verify-btn");
@@ -1566,36 +1547,11 @@ async function startKycVerification() {
       body: "{}",
     });
     const payload = await res.json().catch(() => ({}));
-    if (!res.ok || !payload.token) {
+    if (!res.ok || !payload.url) {
       throw new Error(payload.error || "Identity verification is unavailable right now.");
     }
-
-    const snsWebSdk = await loadSumsubSdk();
-    snsWebSdk
-      .init(payload.token, async () => {
-        // Token expired mid-flow: fetch a fresh one and retry the launch.
-        const retry = await fetch(`${SUPABASE_URL}/functions/v1/kyc-session`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`,
-          },
-          body: "{}",
-        });
-        return (await retry.json()).token;
-      })
-      .withConf({
-        lang: "en",
-        theme: "dark",
-        onMessage: () => {},
-        onError: (err) => console.error("Sumsub error", err),
-      })
-      .withOptions({ addViewportTag: false, adaptIframeHeight: true })
-      .on("idCheck.onApplicantSubmitted", () => {
-        if (statusEl) statusEl.textContent = "pending review";
-      })
-      .build()
-      .launch("#kyc-container");
+    window.open(payload.url, "_blank", "noopener,noreferrer");
+    if (statusEl) statusEl.textContent = "pending review";
   } catch (err) {
     console.error(err);
     alert(err.message || "Could not start identity verification.");
