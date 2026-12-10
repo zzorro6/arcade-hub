@@ -335,10 +335,10 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     const [join] = await as(winner, 'authenticated', () => query("SELECT public.rpc_join_cash_match('midnight-bowling',1) AS result"));
     const matchId = join.result.id;
     await assert.rejects(
-      as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 500])),
+      as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 31000])),
       /maximum possible/
     );
-    await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 300]));
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true)', [matchId, 'player1', 800]));
   });
 
   await t.test('near-max scores and build mismatches are flagged for review', async () => {
@@ -346,7 +346,7 @@ test('money hardening migration and audited flows execute in PostgreSQL', async 
     const matchId = join.result.id;
     assert.equal(join.result.client_builds.player1, 'build-a');
 
-    await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true,$4)', [matchId, 'player1', 350, 'build-a']));
+    await as(winner, 'authenticated', () => query('SELECT public.rpc_submit_match_score($1,$2,$3,true,$4)', [matchId, 'player1', 16000, 'build-a']));
     const [flag] = await query("SELECT reason,severity FROM public.cheat_logs WHERE lobby_id=$1", [matchId]);
     assert.equal(flag.reason, 'SCORE_FLAG');
 

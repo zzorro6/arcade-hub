@@ -444,7 +444,7 @@ BEGIN
   IF v_match.status = 'cancelled' OR v_match.refunded_at IS NOT NULL THEN
     RAISE EXCEPTION 'This match was cancelled and refunded' USING ERRCODE='22023';
   END IF;
-  IF (v_match.game_id = 'midnight-bowling' AND p_score > 400)
+  IF (v_match.game_id = 'midnight-bowling' AND p_score > 30000)
      OR (v_match.game_id = 'pro-golf' AND p_score > 50000)
      OR (v_match.game_id IN ('prime-shot','kill-the-bird','paper-glide') AND p_score > 200000)
      OR (v_match.game_id IN ('velocity-run','rainline') AND p_score > 1000000) THEN
@@ -452,7 +452,7 @@ BEGIN
   END IF;
   -- Plausible but unusual scores and mismatched client builds go to the
   -- admin review queue. Nothing is blocked; payouts still follow normal rules.
-  IF (v_match.game_id = 'midnight-bowling' AND p_score > 300)
+  IF (v_match.game_id = 'midnight-bowling' AND p_score > 15000)
      OR (v_match.game_id = 'pro-golf' AND p_score > 30000)
      OR (v_match.game_id IN ('prime-shot','kill-the-bird','paper-glide') AND p_score > 120000)
      OR (v_match.game_id IN ('velocity-run','rainline') AND p_score > 500000) THEN
