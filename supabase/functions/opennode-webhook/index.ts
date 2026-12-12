@@ -6,7 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const OPENNODE_API_KEY = Deno.env.get("OPENNODE_API_KEY")!;
+const OPENNODE_API_KEY = Deno.env.get("OPENNODE_API_KEY") || Deno.env.get("OPENNODE_WEBHOOK_SECRET") || Deno.env.get("OPENNODE_INVOICE_API_KEY")!;
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 

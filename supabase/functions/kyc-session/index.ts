@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
   const { data: { user }, error } = await supabase.auth.getUser(token);
   if (error || !user) return json({ error: "Invalid session" }, 401);
 
-  const res = await fetch("https://verification.didit.me/v2/session/", {
+  const res = await fetch("https://verification.didit.me/v3/session/", {
     method: "POST",
     headers: {
       "X-Api-Key": DIDIT_API_KEY,

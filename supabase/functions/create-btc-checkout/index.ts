@@ -6,8 +6,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-const OPENNODE_API_KEY = Deno.env.get("OPENNODE_API_KEY")!;
-const OPENNODE_WEBHOOK_URL = Deno.env.get("OPENNODE_WEBHOOK_URL")!;
+const OPENNODE_API_KEY = Deno.env.get("OPENNODE_API_KEY") || Deno.env.get("OPENNODE_INVOICE_API_KEY")!;
+const OPENNODE_WEBHOOK_URL = Deno.env.get("OPENNODE_WEBHOOK_URL") || `${SUPABASE_URL}/functions/v1/opennode-webhook`;
 const CHECKOUT_SUCCESS_URL = Deno.env.get("CHECKOUT_SUCCESS_URL") || "";
 
 const cors = {
